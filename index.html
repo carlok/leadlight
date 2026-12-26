@@ -229,6 +229,13 @@
         <input type="range" id="opt-look" min="40" max="220" step="10" />
       </label>
       <label class="setting-row">
+        <span>The lady<small>Who walks the hall</small></span>
+        <select id="opt-lady">
+          <option value="queen">The Queen</option>
+          <option value="glass">The glass girl</option>
+        </select>
+      </label>
+      <label class="setting-row">
         <span>Picture<small>Automatic lowers the detail when frames run late</small></span>
         <select id="opt-quality">
           <option value="auto">Automatic</option>
@@ -288,6 +295,7 @@
   <script src="js/render/shaders/bake.glsl.js"></script>
   <script src="js/render/shaders/surface.glsl.js"></script>
   <script src="js/render/shaders/figure.glsl.js"></script>
+  <script src="js/render/shaders/queen.glsl.js"></script>
   <script src="js/render/shaders/floor.glsl.js"></script>
   <script src="js/render/shaders/glass.glsl.js"></script>
   <script src="js/render/shaders/post.glsl.js"></script>
@@ -299,6 +307,9 @@
   <script src="js/render/sculpt.js"></script>
   <script src="js/render/figure.js"></script>
   <script src="js/render/statue.js"></script>
+  <script src="js/assets/queen.glb.js"></script>
+  <script src="js/render/glb.js"></script>
+  <script src="js/render/queen.js"></script>
   <script src="js/render/particles.js"></script>
   <script src="js/render/post.js"></script>
   <script src="js/render/camera.js"></script>

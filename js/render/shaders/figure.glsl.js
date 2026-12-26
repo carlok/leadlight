@@ -5,6 +5,82 @@
 
 const FIGURE = { FACE: 0, SKIN: 1, EYE: 2, HAIR: 3, GOWN: 4, SLEEVE: 5, LINEN: 6, TORSO: 7, LID: 8 };
 
+/* How light falls on her, shared by the sculpted girl and the modelled Queen.
+ * Needs NOISE_GLSL, LIGHT_GLSL and uKind above it. */
+const FIGURE_SHADE_GLSL = `
+struct Mat { vec3 alb; float rough; float metal; float skin; vec3 emit; float sheen; };
+
+/* One light on her. Skin lets some of it round the corner, red travelling furthest. */
+vec3 shade(vec3 N, vec3 V, vec3 L, vec3 E, Mat m, vec3 T) {
+  float nl = dot(N, L);
+  if (uKind == ${FIGURE.HAIR}) {
+    // Kajiya-Kay: a hair is a thread, so it shines in a band across its length
+    float id = vUv.x;
+    vec3 H = normalize(L + V), t1 = normalize(T + N * (0.10 + 0.10 * (id - 0.5))), t2 = normalize(T - N * (0.12 + 0.14 * id));
+    float a = dot(t1, H), b = dot(t2, H), c = dot(T, L);
+    float s1 = pow(max(1.0 - a * a, 0.0), 70.0), s2 = pow(max(1.0 - b * b, 0.0), 14.0);
+    float wrap = clamp(nl * 0.62 + 0.38, 0.0, 1.0), through = pow(max(dot(-V, L), 0.0), 5.0);
+    vec3 d = m.alb * sqrt(max(1.0 - c * c, 0.0)) * wrap * 0.9;
+    return E * (d + wrap * (vec3(0.10, 0.085, 0.07) * s1 + m.alb * 0.75 * s2) + m.alb * through * 0.9);
+  }
+  vec3 c = direct(N, V, L, E, m.alb * (1.0 - m.metal), mix(vec3(0.035), m.alb, m.metal), m.rough);
+  if (m.skin > 0.0) {
+    vec3 w = vec3(0.42, 0.20, 0.13), soft = clamp((nl + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0);
+    c += m.alb * E * max(soft - max(nl, 0.0), 0.0) * m.skin;
+  }
+  if (m.sheen > 0.0) {
+    float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+    c += E * clamp(nl * 0.6 + 0.4, 0.0, 1.0) * (m.alb + 0.02) * rim * m.sheen;
+  }
+  return c;
+}
+
+/* The warning before she breaks: heat along her edges. */
+uniform vec3 uDanger;
+vec3 uEmber(Mat m, vec3 N, vec3 V) {
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 1.6);
+  return uDanger * (0.12 + 0.88 * rim) * (uKind == ${FIGURE.EYE} ? 0.0 : 1.0);
+}
+
+/* Everything that shines on her, added up. G is the surface, N the surface with its relief. */
+vec3 lightHer(vec3 P, vec3 N, vec3 G, vec3 V, vec3 T, Mat m, float ao) {
+  // Tight curves would sparkle: where the normal turns fast, spread the highlight out
+  vec3 bend = fwidth(G);
+  float tight = dot(bend, bend);
+  m.rough = sqrt(m.rough * m.rough + min(tight * 0.8, 0.35));
+  m.sheen /= 1.0 + tight * 14.0;
+
+  vec3 lit = vec3(0.0), L = sunDir();
+  float path = max(P.z, 0.0);
+  vec3 bits = airBits(P + G * 0.01, 0.4 + path * 0.28);
+  if (max(bits.r, max(bits.g, bits.b)) > 0.002) lit += shade(N, V, L, bitsToColor(bits) * uSunCol * figureShadow(P + G * 0.018), m, T);
+
+  // Candles. Light 0 is her own glow and must not light her from below. A chandelier is a
+  // ring of flames, not a point, so its light comes round to the side we are looking from.
+  for (int i = 1; i < ${MAX_LIGHTS}; i++) {
+    if (i >= uLightCount) break;
+    vec4 lp = uLightPos[i];
+    vec3 d = lp.xyz - P;
+    float d2 = dot(d, d);
+    if (d2 > uLightReach[i]) continue;
+    float att = (1.0 - d2 / uLightReach[i]) / (d2 + 0.03);
+    vec3 l = d / sqrt(d2);
+    if (lp.w > 0.0) {
+      if (d.y <= 0.0) continue;
+      float rad = lp.w * d.y / lp.y;
+      att *= smoothstep(rad * 1.15, rad * 0.75, length(d.xz)) * 0.30;
+      l = normalize(l + normalize(vec3(V.x, 0.12, V.z)) * 0.85);
+    }
+    lit += shade(N, V, l, uLightCol[i] * att, m, T) * mix(1.0, ao, 0.6);
+  }
+
+  vec3 F0 = mix(vec3(0.035), m.alb, m.metal), dif = m.alb * (1.0 - m.metal);
+  lit += (m.skin > 0.0 ? vec3(1.18, 0.98, 0.86) : vec3(1.0)) * indirect(P, normalize(mix(N, G, 0.4)), V, dif * 1.35, F0, uKind == ${FIGURE.HAIR} ? 0.95 : mix(m.rough, 0.85, step(0.5, m.skin)), ao);
+  if (m.sheen > 0.0) lit += m.alb * pow(1.0 - max(dot(N, V), 0.0), 3.0) * (uAmbUp + uAmbDown) * m.sheen * ao;
+  lit += m.emit + uEmber(m, N, V);
+  return lit;
+}`;
+
 const FIGURE_VS = `
 attribute vec4 aAux;           // hair only: direction of growth, distance from the root
 uniform vec4 uSway;            // hair only: how far the tips trail behind, in local units
@@ -47,33 +123,7 @@ uniform float uRough;
 
 const vec3 GOLD = vec3(0.88, 0.60, 0.23);
 
-struct Mat { vec3 alb; float rough; float metal; float skin; vec3 emit; float sheen; };
-
-/* One light on her. Skin lets some of it round the corner, red travelling furthest. */
-vec3 shade(vec3 N, vec3 V, vec3 L, vec3 E, Mat m, vec3 T) {
-  float nl = dot(N, L);
-  if (uKind == ${FIGURE.HAIR}) {
-    // Kajiya-Kay: a hair is a thread, so it shines in a band across its length
-    float id = vUv.x;
-    vec3 H = normalize(L + V), t1 = normalize(T + N * (0.10 + 0.10 * (id - 0.5))), t2 = normalize(T - N * (0.12 + 0.14 * id));
-    float a = dot(t1, H), b = dot(t2, H), c = dot(T, L);
-    float s1 = pow(max(1.0 - a * a, 0.0), 70.0), s2 = pow(max(1.0 - b * b, 0.0), 14.0);
-    float wrap = clamp(nl * 0.62 + 0.38, 0.0, 1.0), through = pow(max(dot(-V, L), 0.0), 5.0);
-    vec3 d = m.alb * sqrt(max(1.0 - c * c, 0.0)) * wrap * 0.9;
-    return E * (d + wrap * (vec3(0.10, 0.085, 0.07) * s1 + m.alb * 0.75 * s2) + m.alb * through * 0.9);
-  }
-  vec3 c = direct(N, V, L, E, m.alb * (1.0 - m.metal), mix(vec3(0.035), m.alb, m.metal), m.rough);
-  if (m.skin > 0.0) {
-    vec3 w = vec3(0.42, 0.20, 0.13), soft = clamp((nl + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0);
-    c += m.alb * E * max(soft - max(nl, 0.0), 0.0) * m.skin;
-  }
-  if (m.sheen > 0.0) {
-    float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-    c += E * clamp(nl * 0.6 + 0.4, 0.0, 1.0) * (m.alb + 0.02) * rim * m.sheen;
-  }
-  return c;
-}
-
+${FIGURE_SHADE_GLSL}
 float arc(float x, float a, float b) { return clamp((x - a) / (b - a), 0.0, 1.0); }
 
 /* Head space: the eye line is y = 0, crown +0.5, chin -0.5, the face looks along +z. */
@@ -244,47 +294,5 @@ void main() {
     N = normalize(N + (weave - 0.5) * 0.10 - (cross(dFdy(P), N) * dg.x + cross(N, dFdx(P)) * dg.y) * 0.35 / max(length(dFdx(P)) * length(dFdy(P)), 1e-7) * 0.0012);
   }
 
-  // Tight curves would sparkle: where the normal turns fast, spread the highlight out
-  vec3 bend = fwidth(G);
-  float tight = dot(bend, bend);
-  m.rough = sqrt(m.rough * m.rough + min(tight * 0.8, 0.35));
-  m.sheen /= 1.0 + tight * 14.0;
-
-  vec3 lit = vec3(0.0), L = sunDir();
-  float path = max(P.z, 0.0);
-  vec3 bits = airBits(P + G * 0.01, 0.4 + path * 0.28);
-  if (max(bits.r, max(bits.g, bits.b)) > 0.002) lit += shade(N, V, L, bitsToColor(bits) * uSunCol * figureShadow(P + G * 0.018), m, T);
-
-  // Candles. Light 0 is her own glow and must not light her from below. A chandelier is a
-  // ring of flames, not a point, so its light comes round to the side we are looking from.
-  for (int i = 1; i < ${MAX_LIGHTS}; i++) {
-    if (i >= uLightCount) break;
-    vec4 lp = uLightPos[i];
-    vec3 d = lp.xyz - P;
-    float d2 = dot(d, d);
-    if (d2 > uLightReach[i]) continue;
-    float att = (1.0 - d2 / uLightReach[i]) / (d2 + 0.03);
-    vec3 l = d / sqrt(d2);
-    if (lp.w > 0.0) {
-      if (d.y <= 0.0) continue;
-      float rad = lp.w * d.y / lp.y;
-      att *= smoothstep(rad * 1.15, rad * 0.75, length(d.xz)) * 0.30;
-      l = normalize(l + normalize(vec3(V.x, 0.12, V.z)) * 0.85);
-    }
-    lit += shade(N, V, l, uLightCol[i] * att, m, T) * mix(1.0, ao, 0.6);
-  }
-
-  vec3 F0 = mix(vec3(0.035), m.alb, m.metal), dif = m.alb * (1.0 - m.metal);
-  lit += (m.skin > 0.0 ? vec3(1.18, 0.98, 0.86) : vec3(1.0)) * indirect(P, normalize(mix(N, G, 0.4)), V, dif * 1.35, F0, uKind == ${FIGURE.HAIR} ? 0.95 : mix(m.rough, 0.85, step(0.5, m.skin)), ao);
-  if (m.sheen > 0.0) lit += m.alb * pow(1.0 - max(dot(N, V), 0.0), 3.0) * (uAmbUp + uAmbDown) * m.sheen * ao;
-  lit += m.emit + uEmber(m, N, V);
-  gl_FragColor = vec4(min(lit, vec3(24.0)), 1.0);
-}`.replace('void main() {', `
-/* The warning before she breaks: heat along her edges. */
-uniform vec3 uDanger;
-vec3 uEmber(Mat m, vec3 N, vec3 V) {
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 1.6);
-  return uDanger * (0.12 + 0.88 * rim) * (uKind == ${FIGURE.EYE} ? 0.0 : 1.0);
-}
-
-void main() {`);
+  gl_FragColor = vec4(min(lightHer(P, N, G, V, T, m, ao), vec3(24.0)), 1.0);
+}`;

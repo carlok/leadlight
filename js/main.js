@@ -60,7 +60,7 @@ window.addEventListener('load', () => {
   const sound = new Soundtrack();
   sound.setVolume('music', level01(saved.music));
   sound.setVolume('effects', level01(saved.effects));
-  const renderer = new CathedralRenderer(canvas);
+  const renderer = new CathedralRenderer(canvas, params.get('lady') || saved.lady);
   const hud = new Hud({
     onKiln: () => { input.kilnQueued = true; },
     onRetry: () => restartLevel(),
@@ -167,10 +167,11 @@ window.addEventListener('load', () => {
     replayDriver = null; watch = null; result = null; waiting = true;
   }
 
+  let nextBow = 2.5;                                 // on the title the Queen curtsies now and then
   function showTitle() {
     cutscene = null;
     inAttract = true;
-    titleTime = 0;
+    titleTime = 0; nextBow = 2.5;
     openHall(TITLE_SCENE.hall);
     renderTitle();
     setMode('title');
@@ -407,6 +408,9 @@ window.addEventListener('load', () => {
     .map(([a, b, c]) => `<li>${swatch(a)} ${COLOUR_NAMES[a]} <i>through</i> ${swatch(b)} ${COLOUR_NAMES[b]} <i>leaves</i> ${swatch(c)} ${COLOUR_NAMES[c]}</li>`).join('');
 
   const optQuality = document.getElementById('opt-quality'), optLook = document.getElementById('opt-look');
+  const optLady = document.getElementById('opt-lady');
+  optLady.value = renderer.lady;
+  optLady.onchange = () => { optLady.value = renderer.setLady(optLady.value); Progress.set('lady', renderer.lady); };
   optQuality.value = opts.quality;
   optQuality.onchange = () => { opts.quality = optQuality.value; Progress.set('quality', opts.quality); resScale = opts.quality === 'low' ? 0.65 : 1; syncSize(); };
   optLook.value = String(Math.round(opts.look * 100));
@@ -648,6 +652,7 @@ window.addEventListener('load', () => {
       taleTime.style.transform = `scaleX(${opts.reducedMotion ? 0 : clamp(teller.time / teller.seconds, 0, 1)})`;
     } else if (inAttract) {
       titleTime += dtSec;
+      if (titleTime > nextBow) { nextBow = titleTime + 24; if (renderer.statue.curtsy && !opts.reducedMotion) renderer.statue.curtsy(); }
       const k = opts.reducedMotion ? 0.4 : 0.5 - 0.5 * Math.cos(titleTime * 0.085);
       const shot = rig.shot = stageScene(TITLE_SCENE, k, state, renderer.statue, rig.aspect, true);
       renderer.statue.gaze = new THREE.Vector3(...shot.pos);

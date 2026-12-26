@@ -1,5 +1,23 @@
 'use strict';
 
+/* Draw the scene with one material for everything. A material that replaces all others
+ * cannot bend with bones, so a boned figure is left out and then drawn on its own. */
+function drawPlain(gl, scene, camera, plain, boned, skins) {
+  const seen = skins.filter(m => m.layers.test(camera.layers));
+  seen.forEach(m => { m.visible = false; });
+  scene.overrideMaterial = plain;
+  gl.render(scene, camera);
+  if (seen.length) {
+    const mask = camera.layers.mask, clear = gl.autoClear;
+    seen.forEach(m => { m.visible = true; });
+    scene.overrideMaterial = boned;
+    camera.layers.set(LAYER_BONES); gl.autoClear = false;
+    gl.render(scene, camera);
+    camera.layers.mask = mask; gl.autoClear = clear;
+  }
+  scene.overrideMaterial = null;
+}
+
 /* Render targets and the order they are filled in. */
 class PostPipeline {
   constructor(gl, shared) {
@@ -22,6 +40,7 @@ class PostPipeline {
     });
     this.lens = new FullscreenPass(P + LENS_FS, { ...C, tScene: tex(), uFocus: { value: 5 }, uAperture: { value: 0 }, uTexel: v2() });
     this.normals = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+    this.normalsBoned = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide, skinning: true });
     this.targets = [];
   }
 
@@ -72,13 +91,11 @@ class PostPipeline {
     u.tSrc.value = tmp.texture; u.uStep.value.set(0, 1 / src.height); this.blur.render(this.gl, src);
   }
 
-  depthAndAO(scene, camera) {
-    scene.overrideMaterial = this.normals;
+  depthAndAO(scene, camera, skins) {
     camera.layers.set(0);
     this.gl.setRenderTarget(this.pre);
     this.gl.clear();
-    this.gl.render(scene, camera);
-    scene.overrideMaterial = null;
+    drawPlain(this.gl, scene, camera, this.normals, this.normalsBoned, skins);
     this.setCamera(camera);
     this.ao.uniforms.tNormal.value = this.pre.texture;
     this.ao.render(this.gl, this.aoRT);

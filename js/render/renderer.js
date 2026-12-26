@@ -5,12 +5,19 @@ const LAYER_FIGURE = 2;   // the only thing that casts a sun shadow, see drawSha
 
 const SUN_POWER = 6.4;
 
+/* Who walks the hall. The first is the default; if she cannot be loaded the sculpted
+ * girl takes her place. To go back for good, put 'glass' first. */
+const LADIES = {
+  queen: shared => new QueenStatue3D(shared),
+  glass: shared => new CrystalStatue3D(shared),
+};
+
 /* Draws a sim state. Reads it, never changes it.
  *
  * Per frame: figure shadow -> half-res depth/normals and AO -> mirrored view for
  * the floor -> the scene in HDR with 4x MSAA -> light shafts -> bloom -> grade. */
 class CathedralRenderer {
-  constructor(canvas) {
+  constructor(canvas, lady) {
     const gl = this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     gl.toneMapping = THREE.NoToneMapping;          // done in the final grade
     gl.outputEncoding = THREE.LinearEncoding;
@@ -68,8 +75,8 @@ class CathedralRenderer {
     this.baker = new PanelBaker(gl);
     this.baked = [];
 
-    this.statue = new CrystalStatue3D(this.shared);
-    this.scene.add(this.statue.root);
+    this.ladies = {};
+    this.setLady(lady);
     this.particles = new Particles(this.scene);
 
     const shadow = this.shadowRT = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.UnsignedByteType });
@@ -77,11 +84,24 @@ class CathedralRenderer {
     shadow.depthTexture.minFilter = shadow.depthTexture.magFilter = THREE.NearestFilter;
     this.shared.tShadow.value = shadow.depthTexture;
     this.depthOnly = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    this.depthOnlyBoned = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, skinning: true });
 
     this.post = new PostPipeline(gl, this.shared);
     this.focusAt = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster();
     this.w = 0; this.h = 0; this.frame = 0;
+  }
+
+  /* Returns the lady who actually came */
+  setLady(id) {
+    if (!LADIES[id]) id = Object.keys(LADIES)[0];
+    try { this.ladies[id] = this.ladies[id] || LADIES[id](this.shared); }
+    catch (e) { console.warn('The model could not be used, the sculpted girl stands in.', e); id = 'glass'; this.ladies[id] = this.ladies[id] || LADIES[id](this.shared); }
+    const next = this.ladies[id], last = this.statue;
+    if (last && last !== next) { this.scene.remove(last.root); next.gaze = last.gaze; next.mode = 'normal'; }
+    this.statue = next;
+    this.scene.add(next.root);
+    return this.lady = id;
   }
 
   spawnBurst3D(...a) { this.particles.burst(...a); }
@@ -234,11 +254,9 @@ class CathedralRenderer {
     c.updateMatrixWorld();
     c.matrixWorldInverse.copy(c.matrixWorld).invert();
     u.uShadowMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-    this.scene.overrideMaterial = this.depthOnly;
     this.gl.setRenderTarget(this.shadowRT);
     this.gl.clear();
-    this.gl.render(this.scene, c);
-    this.scene.overrideMaterial = null;
+    drawPlain(this.gl, this.scene, c, this.depthOnly, this.depthOnlyBoned, this.statue.skins);
   }
 
   drawReflection() {
@@ -285,7 +303,7 @@ class CathedralRenderer {
     this.materials.flame.uniforms.uStill.value = opts.reducedMotion ? 1 : 0;
 
     this.drawShadow(state);
-    this.post.depthAndAO(this.scene, this.camera);
+    this.post.depthAndAO(this.scene, this.camera, this.statue.skins);
     this.drawReflection();
     this.camera.layers.enable(LAYER_CLEAR);
     this.gl.setRenderTarget(this.post.scene);

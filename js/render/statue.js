@@ -45,7 +45,22 @@ class CrystalStatue3D {
     this.mode = 'normal'; // 'normal' | 'fail'
     this.light = { color: new THREE.Color(), intensity: 0 };   // the glow she gives off
     this.gaze = null;                                          // a world point to look at, or null
+    this.skins = [];                                           // meshes bent by bones: only the Queen has any
 
+    this.makeMaterials(shared);
+    this.buildBody();
+    this.buildHead();
+    this.buildShards();
+    this.root.traverse(o => { if (o.isMesh) { o.layers.enable(LAYER_FIGURE); o.frustumCulled = false; } });
+
+    // What trails behind her: hem, hair, and the turn of the skirt
+    this.lag = { x: 0, z: 0, vx: 0, vz: 0, twist: 0, vt: 0, hx: 0, hz: 0, hvx: 0, hvz: 0 };
+    this.was = null;
+    this.blink = { next: 2.5, at: -1 };
+    this.lean = 0; this.headYaw = 0; this.headPitch = 0;
+  }
+
+  makeMaterials(shared) {
     const F = FIGURE;
     this.faceMat = figureMaterial(shared, F.FACE, 0xffffff, 0.44);
     this.lidMat = figureMaterial(shared, F.LID, 0xffffff, 0.44);
@@ -64,18 +79,6 @@ class CrystalStatue3D {
     this.shardMat = surface(shared, SURFACE.PLAIN, 0xd4142a, 0.08, { facets: true });
     this.cloth = [this.gownMat, this.sleeveMat, this.torsoMat];
     this.living = [this.faceMat, this.lidMat, this.skinMat, this.eyeMat, this.hairMat, this.linenMat, ...this.cloth];
-
-    this.buildBody();
-    this.buildHead();
-    this.buildShards();
-    this.root.traverse(o => { if (o.isMesh) { o.layers.enable(LAYER_FIGURE); o.frustumCulled = false; } });
-
-    // What trails behind her: hem, hair, and the turn of the skirt
-    this.lag = { x: 0, z: 0, vx: 0, vz: 0, twist: 0, vt: 0, hx: 0, hz: 0, hvx: 0, hvz: 0 };
-    this.was = null;
-    this.blink = { next: 2.5, at: -1 };
-    this.lean = 0; this.headYaw = 0; this.headPitch = 0;
-    this.gown.drape({ x: 0, z: 0 }, 0, [[-0.055, 0], [0.055, 0]], 0);
   }
 
   mesh(parent, geometry, material, x = 0, y = 0, z = 0) {
@@ -92,6 +95,7 @@ class CrystalStatue3D {
     this.mesh(this.torso, polygonize(torsoSdf, [-0.17, 0.60, -0.12], [0.17, 1.14, 0.12], 0.0078), this.torsoMat);
     this.gown = new Gown();
     this.mesh(body, this.gown.grid.geometry, this.gownMat);
+    this.gown.drape({ x: 0, z: 0 }, 0, [[-0.055, 0], [0.055, 0]], 0);
 
     const slipper = new THREE.SphereGeometry(1, 20, 16);
     const leg = x => {
@@ -392,7 +396,31 @@ class CrystalStatue3D {
     this.root.rotation.set(0, state.yaw + state.jumpSpin, 0);
     this.root.scale.set(1, 1, 1);
     this.trail(state, dt);
-    this.pose({ stride: reducedMotion ? 0 : Math.sin(state.walkPhase) * this.gait, walk: this.gait, time, jumping, dt, yaw: state.yaw + state.jumpSpin, x: px, z: pz });
+    this.pose({ stride: reducedMotion ? 0 : Math.sin(state.walkPhase) * this.gait, walk: this.gait, phase: reducedMotion ? null : state.walkPhase, time, jumping, dt, yaw: state.yaw + state.jumpSpin, x: px, z: pz });
+  }
+
+  /* Where she looks: idle drift, or turned towards whatever has her attention.
+   * Eases headYaw and headPitch there and returns the target, which the eyes reach first. */
+  aimHead({ walk, time, still, dt, yaw, x, z }) {
+    let ty = still ? 0 : Math.sin(time * 0.43) * 0.10 * (1 - walk), tp = still ? 0 : 0.015 + 0.02 * Math.sin(time * 0.31);
+    if (walk > 0.5) tp = 0.07;                      // eyes on the floor, where the light is
+    if (this.gaze && !still) {
+      const gx = this.gaze.x - x, gz = this.gaze.z - z, d = Math.hypot(gx, gz);
+      ty = clamp(Math.atan2(Math.sin(Math.atan2(gx, gz) - yaw), Math.cos(Math.atan2(gx, gz) - yaw)), -1.05, 1.05);
+      tp = clamp(-Math.atan2(this.gaze.y - EYE_HEIGHT, d), -0.55, 0.45);
+    }
+    const ease = still ? 1 : 1 - Math.exp(-dt * 4);
+    this.headYaw += (ty - this.headYaw) * ease;
+    this.headPitch += (tp - this.headPitch) * ease;
+    return [ty, tp];
+  }
+
+  /* How far the lids are up: 1, except for a blink every few seconds */
+  blinkOpen(time) {
+    const b = this.blink;
+    if (time > b.next || b.next > time + 9) { b.at = time; b.next = time + 2.2 + Math.random() * 3.6; }
+    const q = (time - b.at) / 0.16;
+    return q >= 0 && q < 1 ? Math.round(Math.abs(q * 2 - 1) * 8) / 8 : 1;
   }
 
   pose({ stride, walk, time, jumping = false, still = false, dt, yaw = 0, x = 0, z = 0 }) {
@@ -413,26 +441,11 @@ class CrystalStatue3D {
       a.wrist.rotation.set(0.10, 0, 0);
     }
 
-    // Head: idle drift, or turned towards whatever she is looking at
-    let ty = still ? 0 : Math.sin(time * 0.43) * 0.10 * (1 - walk), tp = still ? 0 : 0.015 + 0.02 * Math.sin(time * 0.31);
-    if (walk > 0.5) tp = 0.07;                      // eyes on the floor, where the light is
-    if (this.gaze && !still) {
-      const gx = this.gaze.x - x, gz = this.gaze.z - z, d = Math.hypot(gx, gz);
-      ty = clamp(Math.atan2(Math.sin(Math.atan2(gx, gz) - yaw), Math.cos(Math.atan2(gx, gz) - yaw)), -1.05, 1.05);
-      tp = clamp(-Math.atan2(this.gaze.y - EYE_HEIGHT, d), -0.55, 0.45);
-    }
-    const ease = still ? 1 : 1 - Math.exp(-dt * 4);
-    this.headYaw += (ty - this.headYaw) * ease;
-    this.headPitch += (tp - this.headPitch) * ease;
+    const [ty, tp] = this.aimHead({ walk, time, still, dt, yaw, x, z });
     this.neck.rotation.set(this.headPitch * 0.8, this.headYaw * 0.85, this.headYaw * -0.05);
     for (const e of this.eyes) e.eye.rotation.set((tp - this.headPitch) * 0.5 + this.headPitch * 0.15, -e.side * 0.10 + (ty - this.headYaw) * 0.7 + this.headYaw * 0.12, 0);
 
-    if (!still) {
-      const b = this.blink;
-      if (time > b.next || b.next > time + 9) { b.at = time; b.next = time + 2.2 + Math.random() * 3.6; }
-      const q = (time - b.at) / 0.16;
-      this.openEyes(q >= 0 && q < 1 ? Math.round(Math.abs(q * 2 - 1) * 8) / 8 * EYES_OPEN : EYES_OPEN);
-    } else this.openEyes(EYES_OPEN);
+    this.openEyes(still ? EYES_OPEN : this.blinkOpen(time) * EYES_OPEN);
 
     const sway = still ? 0 : 1;
     this.hairMat.uniforms.uSway.value.set(L.hx * sway + breath * 0.01, -Math.abs(L.hz) * 0.12, L.hz * sway + (jumping ? -0.3 : 0), 1);
