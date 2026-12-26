@@ -15,7 +15,7 @@ vec3 shade(vec3 N, vec3 V, vec3 L, vec3 E, Mat m, vec3 T) {
   float nl = dot(N, L);
   if (uKind == ${FIGURE.HAIR}) {
     // Kajiya-Kay: a hair is a thread, so it shines in a band across its length
-    float id = vUv.x;
+    float id = clamp(vUv.x, 0.0, 1.0);
     vec3 H = normalize(L + V), t1 = normalize(T + N * (0.10 + 0.10 * (id - 0.5))), t2 = normalize(T - N * (0.12 + 0.14 * id));
     float a = dot(t1, H), b = dot(t2, H), c = dot(T, L);
     float s1 = pow(max(1.0 - a * a, 0.0), 70.0), s2 = pow(max(1.0 - b * b, 0.0), 14.0);

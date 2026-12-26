@@ -64,10 +64,12 @@ void main() {
   vec2 orm = uHas.y > 0.5 ? texture2D(tOrm, vUv).gb : vec2(1.0, 0.0);
   float ao = mix(1.0, screenAO(), 0.8) * mix(1.0, vShade.g, 0.5);
   if (uKind == ${QUEEN.SKIN}) {
-    // The mesh is coarse at the temples and would bend the ends of the brows: let them fade out
+    // The mesh is coarse at the temples and would bend the thin ends of the brows, so they fade
+    // into the skin just below them. Only what is darker than that skin changes.
     float side = min(vUv.x, 1.0 - vUv.x);
-    float tail = smoothstep(0.255, 0.205, side) * smoothstep(0.128, 0.140, side) * smoothstep(0.085, 0.100, vUv.y) * smoothstep(0.190, 0.170, vUv.y);
-    paint = mix(paint, texture2D(tColor, vec2(0.5 + (vUv.x - 0.5) * 0.9, 0.225)).rgb, tail);
+    vec3 bare = texture2D(tColor, vec2(vUv.x, 0.158)).rgb;
+    float tail = smoothstep(0.265, 0.225, side) * smoothstep(0.138, 0.150, side) * smoothstep(0.088, 0.102, vUv.y) * smoothstep(0.157, 0.150, vUv.y);
+    paint = mix(paint, bare, tail * smoothstep(0.01, 0.06, dot(bare - paint, vec3(0.333))));
   }
   Mat m = Mat(linear(paint), max(uRough * orm.x, 0.08), orm.y, 0.0, vec3(0.0), 0.0);
   if (uHas.x > 0.5) N = relief(N, P, texture2D(tRelief, vUv).xyz * 2.0 - 1.0, uKind == ${QUEEN.VELVET} ? 1.7 : 1.0);
@@ -78,10 +80,12 @@ void main() {
     if (eye) {
       // Eyelids are not modelled as moving parts, so a blink is drawn over the ball
       float y = (vL.y - 1.5700) / 0.0105, lid = smoothstep(1.35 - 2.6 * uBlink, 1.15 - 2.6 * uBlink, y);
+      float across = (abs(vL.x) - 0.0323) / 0.0171;
       m.alb *= mix(0.42, 1.0, smoothstep(1.0, 0.25, y));                 // shade under the upper lid
-      vec3 shut = vec3(0.60, 0.36, 0.29) * mix(0.35, 1.0, smoothstep(-1.15, -0.85, y));
+      vec3 shut = linear(vec3(0.86, 0.66, 0.55)) * mix(0.08, 1.0, smoothstep(-0.34, -0.14, y - 0.35 * across * across));   // skin, down to the lashes
       m.alb = mix(shut, m.alb, lid);
-      m.rough = mix(0.45, 0.10, lid);
+      m.rough = mix(0.55, 0.10, lid);
+      m.skin = mix(1.0, 0.3, lid);
       m.metal = 0.0;
     } else {
       vec2 pore = vec2(noise2(vL.xy * 900.0), noise2(vL.yx * 900.0 + 7.0)) - 0.5;
@@ -89,8 +93,8 @@ void main() {
     }
   } else if (uKind == ${QUEEN.HAIR}) {
     vec3 a = dFdx(P), b = dFdy(P);
-    float ux = dFdx(vUv.x), uy = dFdy(vUv.x);
-    T = b * ux - a * uy;                                                  // the way u does not change is down the hair
+    vec2 s = dFdx(vUv), t = dFdy(vUv);
+    T = (b * s.x - a * t.x) * sign(s.x * t.y - t.x * s.y);                // the way v grows, u standing still: along the hair
     T = dot(T, T) > 1e-16 ? normalize(T) : vec3(0.0, 1.0, 0.0);
     m.alb *= 1.5;
   } else if (uKind == ${QUEEN.VELVET}) {
