@@ -1,0 +1,97 @@
+/* The tale: words on vellum, the hall above them */
+#tale-ui {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24px 24px max(26px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+#tale-ui.active { display: flex; }
+
+.vellum {
+  position: relative;
+  width: min(760px, 100%);
+  padding: 22px 30px 12px;
+  color: #2b1a0e;
+  background:
+    radial-gradient(120% 90% at 12% 8%, rgba(255, 252, 238, 0.75), transparent 60%),
+    radial-gradient(90% 120% at 96% 100%, rgba(140, 92, 38, 0.36), transparent 62%),
+    linear-gradient(178deg, #ecdcb6, #dcc592);
+  border: 1px solid #8a6a35;
+  border-radius: 3px;
+  box-shadow: 0 0 0 4px rgba(20, 12, 6, 0.55), 0 22px 60px rgba(0, 0, 0, 0.7), inset 0 0 44px rgba(120, 78, 30, 0.35);
+  pointer-events: auto;
+}
+#tale-text {
+  margin: 0;
+  min-height: 4.05em;
+  font: 400 clamp(20px, 2.1vw, 25px)/1.35 var(--serif);
+  text-wrap: pretty;
+}
+#tale-text::first-letter {
+  float: left;
+  margin: 4px 12px 0 0;
+  padding: 7px 13px 9px;
+  font: 600 58px/0.86 var(--display);
+  color: #ffeec4;
+  background: linear-gradient(150deg, #b3202c, #6d0d18);
+  border: 2px solid #c79a3c;
+  border-radius: 3px;
+}
+#tale-text[data-ink="gold"]::first-letter { background: linear-gradient(150deg, #a8741a, #5f3c08); }
+#tale-text[data-ink="emerald"]::first-letter { background: linear-gradient(150deg, #13774a, #073e27); }
+#tale-text[data-ink="violet"]::first-letter { background: linear-gradient(150deg, #7c2f95, #40114f); }
+#tale-text[data-ink="sapphire"]::first-letter { background: linear-gradient(150deg, #2453ad, #0d2560); }
+#tale-text.turned { animation: ink 0.7s ease both; }
+@keyframes ink { from { opacity: 0; } to { opacity: 1; } }
+
+.vellum-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 17px;
+}
+.vellum-foot button {
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 14px;
+  color: #5c1018;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  font: 600 21px/1 var(--display);
+  cursor: pointer;
+}
+#tale-back { margin-left: -14px; text-align: left; }
+#tale-next { margin-right: -14px; text-align: right; }
+.vellum-foot button:hover { background: rgba(92, 16, 24, 0.10); }
+.vellum-foot button:disabled { opacity: 0; }
+.vellum-foot button:focus-visible { outline-color: #5c1018; outline-offset: -2px; }
+#tale-time { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #8f1d27; transform: scaleX(0); transform-origin: left; }
+
+#tale-skip {
+  position: absolute;
+  top: max(var(--gap), env(safe-area-inset-top));
+  right: max(var(--gap), env(safe-area-inset-right));
+  pointer-events: auto;
+  background: rgba(9, 10, 17, 0.78);
+}
+
+@media (max-width: 560px) {
+  #tale-ui { padding: 12px 12px max(14px, env(safe-area-inset-bottom)); }
+  .vellum { padding: 16px 18px 8px; }
+  #tale-text { min-height: 6.8em; }
+  #tale-text::first-letter { font-size: 46px; }
+}
+@media (max-height: 480px) {
+  #tale-ui { padding-bottom: 10px; }
+  .vellum { padding: 12px 20px 4px; }
+  #tale-text { min-height: 2.7em; font-size: 18px; }
+  #tale-text::first-letter { font-size: 36px; padding: 5px 9px 6px; }
+  .vellum-foot { margin-top: 0; }
+}

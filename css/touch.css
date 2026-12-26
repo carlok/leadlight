@@ -1,0 +1,79 @@
+/* Thumb area, upright phones only */
+#touch-bar {
+  display: none;
+  width: 100%;
+  flex: 1;
+  position: relative;
+  background: radial-gradient(circle at 50% 42%, #131728 0%, #05060b 78%);
+  border-top: 1px solid var(--border);
+}
+#touch-bar::before {           /* where a thumb naturally rests */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 116px;
+  height: 116px;
+  transform: translate(-50%, -50%);
+  border: 2px dashed rgba(255, 239, 208, 0.22);
+  border-radius: 50%;
+}
+#touch-bar-label {
+  position: absolute;
+  inset: auto 0 max(18px, env(safe-area-inset-bottom));
+  text-align: center;
+  font: 17px/1.3 var(--serif);
+  color: var(--gold-dim);
+  pointer-events: none;
+}
+body:not([data-mode="play"]) #touch-bar { visibility: hidden; }
+
+#stick-visual {
+  position: fixed;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 239, 208, 0.5);
+  background: rgba(9, 10, 17, 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: none;
+  z-index: 16;
+}
+#stick-knob {
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 239, 208, 0.78);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+@media (orientation: portrait) {
+  /* Scenes fill the screen; play leaves room for the thumb */
+  body[data-mode="play"] #app { justify-content: flex-start; }
+  body[data-mode="play"] #stage-wrap { width: 100vw; height: auto; aspect-ratio: 16 / 9.15; flex: none; }
+  body[data-mode="play"]:is([data-view="eyes"], [data-view="behind"]) #stage-wrap { aspect-ratio: auto; flex: 1 1 0; }
+  body[data-mode="play"]:is([data-view="eyes"], [data-view="behind"]) #touch-bar { flex: 0 0 176px; }
+  body:not([data-mode="play"]) :is(#hud, #note-slot, #touch-bar) { display: none; }
+  #touch-bar { display: block; }
+  #hud {
+    position: static;
+    width: 100%;
+    flex: none;
+    padding: max(10px, env(safe-area-inset-top)) var(--gap) 10px;
+  }
+  #level-card { padding: 0; border: none; background: none; }
+  #errand { flex-direction: column; align-items: flex-start; }
+  #errand .to { display: none; }
+  #note-slot {
+    position: static;
+    flex: none;
+    width: 100%;
+    min-height: 128px;
+    align-items: center;
+    padding-block: 12px;
+  }
+}

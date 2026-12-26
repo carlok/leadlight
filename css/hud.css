@@ -1,0 +1,230 @@
+/* Secret corner stone brick Easter egg (camouflaged to match the dark cathedral masonry) */
+#secret-brick {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 42px;
+  height: 26px;
+  z-index: 18;
+  cursor: default;
+  background: linear-gradient(155deg, rgba(44, 46, 56, 0.44) 0%, rgba(28, 30, 38, 0.56) 100%);
+  border-top: 1px solid rgba(92, 86, 78, 0.22);
+  border-left: 1px solid rgba(82, 76, 70, 0.18);
+  border-right: none;
+  border-bottom: none;
+  border-top-left-radius: 2px;
+  box-shadow: none;
+  transition: transform 0.12s ease;
+}
+#secret-brick:active {
+  transform: translate(1px, 1px);
+}
+
+/* Gothic Celestial Sun Arc */
+#sun-arc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+
+#sun-arc.urgent #sun-orb {
+  fill: #ff7a45;
+  stroke: #ffefd0;
+}
+
+#sun-arc.moonlit #sun-orb {
+  fill: #eef6ff;
+  stroke: #7db4ff;
+}
+
+#sun-arc.moonlit.urgent #sun-orb {
+  fill: #98b8ff;
+  stroke: #eef6ff;
+}
+
+/* Level, colours and controls along the top */
+#hud {
+  position: fixed;
+  top: max(var(--gap), env(safe-area-inset-top));
+  left: max(var(--gap), env(safe-area-inset-left));
+  right: max(var(--gap), env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  z-index: 15;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+body:not([data-mode="play"]) #hud { opacity: 0; visibility: hidden; }
+
+#level-card {
+  padding: 9px 14px 10px;
+  background: rgba(9, 10, 17, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+#level-name {
+  font: 600 23px/1.1 var(--display);
+}
+#errand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  font: 16px/1.3 var(--serif);
+}
+#errand span { display: inline-flex; align-items: center; gap: 6px; }
+#errand .to { color: var(--gold-dim); }
+.swatch { width: 18px; height: 18px; flex: none; }
+
+#top-bar { display: flex; gap: 6px; pointer-events: auto; margin-right: 106px; }   /* room for the menu button */
+#btn-menu {
+  position: fixed;
+  top: max(var(--gap), env(safe-area-inset-top));
+  right: max(var(--gap), env(safe-area-inset-right));
+  width: 100px;
+  z-index: 26;
+}
+#btn-menu[hidden] { display: none; }
+
+.icon-btn {
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: rgba(9, 10, 17, 0.78);
+  border: 1px solid var(--border);
+  color: var(--gold);
+  border-radius: 8px;
+  font: 16px/1 var(--serif);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+.icon-btn svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-btn:hover { background: rgba(34, 36, 54, 0.94); border-color: rgba(255, 239, 208, 0.5); }
+.icon-btn:active { transform: scale(0.96); }
+.icon-btn .off, .icon-btn[aria-pressed="true"] .on { display: none; }
+.icon-btn[aria-pressed="true"] .off { display: inline; }
+
+/* The single message line */
+#note-slot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--gap);
+  z-index: 14;
+  pointer-events: none;
+}
+#note {
+  max-width: 640px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 16px;
+  padding: 11px 18px;
+  border-radius: 10px;
+  background: rgba(9, 10, 17, 0.88);
+  border: 1px solid var(--border);
+  font: 17px/1.45 var(--serif);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+#note.visible { opacity: 1; transform: none; }
+#note strong { font: 700 20px/1.3 var(--serif); }
+#note em { flex-basis: 100%; color: #ffcf7d; font-style: normal; font-size: 18px; }
+#note span { color: var(--gold-dim); }
+#note.warn { border-color: #ff9d7a; }
+#note.good { border-color: var(--accent); }
+#note button {
+  pointer-events: auto;
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  color: var(--gold);
+  background: rgba(255, 239, 208, 0.10);
+  border: 1px solid rgba(255, 239, 208, 0.4);
+  border-radius: 8px;
+  cursor: pointer;
+}
+#note button:hover { background: rgba(255, 176, 31, 0.2); border-color: var(--accent); }
+#note:has(button.kiln) { padding: 0; border: none; background: none; }
+#note button.kiln {
+  min-height: 48px;
+  padding: 0 20px;
+  font-size: 16px;
+  background: rgba(9, 10, 17, 0.92);
+  border: 2px solid var(--accent);
+}
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  margin: 0 1px;
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 239, 208, 0.4);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: rgba(255, 239, 208, 0.08);
+  color: var(--gold);
+  font: 15px/1.4 var(--serif);
+  text-align: center;
+}
+body:not([data-mode="play"]) #note-slot, body:not([data-mode="play"]) #sun-arc { visibility: hidden; }
+body:is([data-view="eyes"], [data-view="behind"]) #secret-brick { display: none; }
+
+@media (max-width: 760px), (max-height: 480px) {
+  .icon-btn { padding: 0 9px; }
+  .icon-btn span { display: none; }
+  #btn-menu { width: var(--tap); }
+  #top-bar { margin-right: calc(var(--tap) + 6px); }
+}
+/* Phone on its side: keep the floor clear, message to the right thumb */
+@media (orientation: landscape) and (max-height: 480px) {
+  :root { --gap: 8px; }
+  #note-slot { justify-content: flex-end; bottom: 8px; }
+  #note { max-width: min(38vw, 340px); padding: 6px 12px; font-size: 15px; line-height: 1.25; }
+  #note strong { font-size: 16px; }
+  #note em { display: none; }                          /* the hour's line of the tale: no room here */
+  #level-card { padding: 6px 10px 7px; }
+}
+
+/* Debug HUD */
+#debug-hud {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 6px 10px;
+  background: rgba(5, 6, 11, 0.84);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--gold);
+  pointer-events: none;
+  display: none;
+  z-index: 15;
+  white-space: pre;
+}
+

@@ -1,0 +1,4886 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Leadlight 3D</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #040509;
+      --panel: rgba(11, 12, 20, 0.90);
+      --border: rgba(255, 239, 208, 0.22);
+      --gold: #ffefd0;
+      --gold-dim: rgba(255, 239, 208, 0.65);
+      --accent: #ffb01f;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--gold);
+      font-family: "Georgia", "Times New Roman", serif;
+      overflow: hidden;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+    }
+
+    #stage-wrap {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9.15));
+      aspect-ratio: 16 / 9.15;
+      background: #0b0c14;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.92);
+      overflow: hidden;
+    }
+
+    #gl {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #gl:active {
+      cursor: grabbing;
+    }
+
+    /* Secret corner stone brick Easter egg (camouflaged to match the dark cathedral masonry) */
+    #secret-brick {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 42px;
+      height: 26px;
+      z-index: 18;
+      cursor: default;
+      background: linear-gradient(155deg, rgba(44, 46, 56, 0.44) 0%, rgba(28, 30, 38, 0.56) 100%);
+      border-top: 1px solid rgba(92, 86, 78, 0.22);
+      border-left: 1px solid rgba(82, 76, 70, 0.18);
+      border-right: none;
+      border-bottom: none;
+      border-top-left-radius: 2px;
+      box-shadow: none;
+      transition: transform 0.12s ease;
+    }
+    #secret-brick:active {
+      transform: translate(1px, 1px);
+    }
+
+    /* Gothic Celestial Sun Arc */
+    #sun-arc {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    #sun-arc.urgent #sun-orb {
+      fill: #ff7a45;
+      stroke: #ffefd0;
+    }
+
+    #sun-arc.moonlit #sun-orb {
+      fill: #eef6ff;
+      stroke: #7db4ff;
+    }
+
+    #sun-arc.moonlit.urgent #sun-orb {
+      fill: #98b8ff;
+      stroke: #eef6ff;
+    }
+
+    /* Sunset Dusk Notification Banner */
+    #sunset-banner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, rgba(28, 12, 18, 0.42), rgba(4, 4, 10, 0.88));
+      opacity: 0;
+      pointer-events: none;
+      z-index: 20;
+      transition: opacity 0.45s ease;
+    }
+    #sunset-banner.visible {
+      opacity: 1;
+    }
+    #sunset-banner .sunset-title {
+      font-size: clamp(22px, 3.4vw, 36px);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #ffb97a;
+      text-shadow: 0 2px 24px rgba(212, 20, 42, 0.55);
+    }
+    #sunset-banner .sunset-sub {
+      margin-top: 8px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+    }
+
+    /* Top bar controls */
+    #top-bar {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 6px;
+      z-index: 15;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .icon-btn {
+      height: 30px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: rgba(11, 12, 20, 0.72);
+      border: 1px solid var(--border);
+      color: var(--gold);
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(28, 30, 48, 0.92);
+      border-color: rgba(255, 239, 208, 0.5);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    .icon-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Level title pill (top-left) */
+    #level-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 6px 12px;
+      background: rgba(11, 12, 20, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+      z-index: 15;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse at 50% 42%, rgba(11, 12, 20, 0.35) 0%, rgba(5, 6, 11, 0.82) 100%);
+      z-index: 25;
+      transition: opacity 0.65s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-card {
+      text-align: center;
+      padding: 24px 32px;
+      border: 1px solid rgba(255, 239, 208, 0.2);
+      border-radius: 12px;
+      background: rgba(9, 10, 18, 0.68);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    .title-card h1 {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 54px);
+      font-weight: 400;
+      letter-spacing: 0.36em;
+      padding-left: 0.36em;
+      text-transform: uppercase;
+      color: var(--gold);
+      text-shadow: 0 2px 28px rgba(255, 176, 31, 0.55), 0 0 10px rgba(0, 0, 0, 0.95);
+    }
+
+    .title-card .subtitle {
+      margin: 8px 0 22px;
+      font-size: clamp(11px, 1.4vw, 13px);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+    }
+
+    .enter-btn {
+      padding: 11px 28px;
+      font-family: "Georgia", serif;
+      font-size: 14px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #0b0c14;
+      background: linear-gradient(135deg, #ffefd0 0%, #ffb01f 100%);
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(255, 176, 31, 0.4);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .enter-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 30px rgba(255, 176, 31, 0.6);
+    }
+
+    .title-hours {
+      margin-top: 16px;
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .hour-chip {
+      padding: 5px 11px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(255, 239, 208, 0.06);
+      border: 1px solid rgba(255, 239, 208, 0.22);
+      color: var(--gold-dim);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .hour-chip:hover {
+      background: rgba(255, 176, 31, 0.16);
+      border-color: var(--accent);
+      color: var(--gold);
+    }
+
+    .hour-chip.extra {
+      border-color: rgba(138, 184, 255, 0.48);
+      color: #c8e0ff;
+      background: rgba(92, 138, 224, 0.14);
+    }
+    .hour-chip.extra:hover {
+      border-color: #9ec8ff;
+      background: rgba(120, 170, 255, 0.28);
+      color: #ffffff;
+    }
+
+    .title-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .secondary-btn {
+      padding: 10px 18px;
+      font-family: "Georgia", serif;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      background: rgba(255, 239, 208, 0.08);
+      border: 1px solid rgba(255, 239, 208, 0.32);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .secondary-btn:hover {
+      background: rgba(255, 176, 31, 0.16);
+      border-color: var(--accent);
+    }
+
+    .credits-line {
+      margin-top: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+      opacity: 0.85;
+    }
+
+    /* Cutscene Caption & Ending Overlay */
+    #cutscene-ui {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      z-index: 22;
+    }
+    #cutscene-ui.active {
+      display: flex;
+    }
+
+    #cutscene-caption {
+      max-width: 82%;
+      text-align: center;
+      padding: 16px 30px;
+      background: rgba(7, 8, 15, 0.74);
+      border: 1px solid rgba(255, 239, 208, 0.28);
+      border-radius: 14px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.72);
+      font-size: clamp(19px, 3vw, 32px);
+      line-height: 1.35;
+      font-style: italic;
+      letter-spacing: 0.03em;
+      color: var(--gold);
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95);
+      opacity: 0;
+      transition: opacity 0.55s ease;
+    }
+    #cutscene-caption.visible {
+      opacity: 1;
+    }
+
+    #ending-credits {
+      margin-top: 16px;
+      padding: 8px 20px;
+      background: rgba(7, 8, 15, 0.72);
+      border: 1px solid rgba(255, 239, 208, 0.22);
+      border-radius: 999px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: clamp(11px, 1.4vw, 13px);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0;
+      display: none;
+      transition: opacity 0.6s ease;
+    }
+    #ending-credits.visible {
+      display: block;
+      opacity: 1;
+    }
+
+    #btn-skip-cutscene {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      pointer-events: auto;
+      padding: 6px 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      background: rgba(11, 12, 20, 0.72);
+      border: 1px solid rgba(255, 239, 208, 0.3);
+      color: var(--gold-dim);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    #btn-skip-cutscene:hover {
+      color: var(--gold);
+      border-color: var(--accent);
+    }
+
+    #ending-actions {
+      margin-top: 14px;
+      display: none;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    #ending-actions.visible {
+      display: flex;
+    }
+
+    /* Key hint at bottom */
+    #hint {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(11, 12, 20, 0.78);
+      border: 1px solid var(--border);
+      color: var(--gold);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 0.7s ease;
+      z-index: 12;
+    }
+
+    #hint.faded {
+      opacity: 0;
+    }
+
+    /* Debug HUD */
+    #debug-hud {
+      position: absolute;
+      top: 48px;
+      left: 10px;
+      padding: 6px 10px;
+      background: rgba(5, 6, 11, 0.84);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--gold);
+      pointer-events: none;
+      display: none;
+      z-index: 15;
+      white-space: pre;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 6, 11, 0.74);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 35;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: min(490px, 100%);
+      max-height: 92%;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid rgba(255, 239, 208, 0.28);
+      border-radius: 10px;
+      padding: 18px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-family: "Georgia", serif;
+      font-size: 16px;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--gold-dim);
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+    .close-btn:hover { color: var(--gold); }
+
+    .level-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .level-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: rgba(255, 239, 208, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--gold);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .level-item:hover {
+      background: rgba(255, 239, 208, 0.1);
+      border-color: rgba(255, 239, 208, 0.45);
+    }
+
+    .level-item.current {
+      border-color: var(--accent);
+      background: rgba(255, 176, 31, 0.12);
+    }
+
+    .level-item.extra {
+      border-color: rgba(138, 184, 255, 0.42);
+      background: rgba(88, 132, 220, 0.10);
+    }
+    .level-item.extra:hover {
+      border-color: rgba(168, 206, 255, 0.72);
+      background: rgba(105, 152, 240, 0.20);
+    }
+
+    .level-item small {
+      color: var(--gold-dim);
+      font-size: 11px;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 239, 208, 0.08);
+      font-size: 13px;
+    }
+    .setting-row:last-child { border-bottom: none; }
+
+    .setting-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .setting-row select {
+      background: rgba(18, 20, 34, 0.95);
+      color: var(--gold);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .test-summary {
+      font-size: 12px;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(15, 169, 88, 0.16);
+      border: 1px solid rgba(15, 169, 88, 0.45);
+      color: #8bf2b8;
+    }
+    .test-summary.fail {
+      background: rgba(212, 20, 42, 0.18);
+      border-color: rgba(212, 20, 42, 0.5);
+      color: #ff9aa6;
+    }
+
+    .test-list {
+      font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+      max-height: 150px;
+      overflow-y: auto;
+      padding: 8px;
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .solver-box {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .solver-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      font-size: 12px;
+      border-bottom: 1px solid rgba(255, 239, 208, 0.06);
+    }
+
+    .mini-btn {
+      padding: 4px 10px;
+      font-size: 11px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 239, 208, 0.3);
+      background: rgba(255, 239, 208, 0.08);
+      color: var(--gold);
+      cursor: pointer;
+    }
+    .mini-btn:hover {
+      background: rgba(255, 176, 31, 0.2);
+      border-color: var(--accent);
+    }
+
+    .pass { color: #6ee7a8; }
+    .fail-txt { color: #ff7a8a; }
+
+    /* Portrait Touch Control Bar */
+    #touch-bar {
+      display: none;
+      width: 100%;
+      flex: 1;
+      position: relative;
+      background: radial-gradient(circle at 30% 50%, #101322 0%, #05060b 75%);
+      border-top: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    #touch-bar-label {
+      position: absolute;
+      left: 20px;
+      bottom: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255, 239, 208, 0.35);
+      pointer-events: none;
+    }
+
+    #stick-visual {
+      position: absolute;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 239, 208, 0.38);
+      background: rgba(255, 239, 208, 0.06);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: none;
+    }
+
+    #stick-knob {
+      position: absolute;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: rgba(255, 239, 208, 0.7);
+      box-shadow: 0 0 18px rgba(255, 239, 208, 0.45);
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    @media (orientation: portrait) {
+      #app { justify-content: flex-start; }
+      #stage-wrap { width: 100vw; }
+      #touch-bar { display: block; }
+      #hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="stage-wrap">
+      <canvas id="gl"></canvas>
+
+      <!-- Gothic Celestial Sundial Arc SVG (Automatic Sun / Moon) -->
+      <svg id="sun-arc" viewBox="0 0 16 9.15" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#FFEFD0" stop-opacity="1" />
+            <stop offset="38%" stop-color="#FFB01F" stop-opacity="0.78" />
+            <stop offset="100%" stop-color="#FF6B1F" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#F2F8FF" stop-opacity="1" />
+            <stop offset="40%" stop-color="#8BC4FF" stop-opacity="0.75" />
+            <stop offset="100%" stop-color="#3B6FD8" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#FFB87A" stop-opacity="0.45" />
+            <stop offset="50%" stop-color="#FFEFD0" stop-opacity="0.55" />
+            <stop offset="100%" stop-color="#D43B2A" stop-opacity="0.55" />
+          </linearGradient>
+          <linearGradient id="moonArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#88B4F2" stop-opacity="0.45" />
+            <stop offset="50%" stop-color="#EAF4FF" stop-opacity="0.65" />
+            <stop offset="100%" stop-color="#5870C8" stop-opacity="0.52" />
+          </linearGradient>
+        </defs>
+        <path
+          id="sun-track"
+          d="M 2.0 1.25 Q 8.0 0.08 14.0 1.25"
+          fill="none"
+          stroke="url(#arcGrad)"
+          stroke-width="0.045"
+          stroke-dasharray="0.16 0.14"
+        />
+        <circle cx="2.0" cy="1.25" r="0.08" fill="rgba(255,210,155,0.55)" />
+        <circle cx="5.0" cy="0.81" r="0.045" fill="rgba(255,235,195,0.35)" />
+        <circle cx="8.0" cy="0.66" r="0.065" fill="rgba(255,239,208,0.5)" />
+        <circle cx="11.0" cy="0.81" r="0.045" fill="rgba(255,215,165,0.35)" />
+        <circle cx="14.0" cy="1.25" r="0.08" fill="rgba(220,75,55,0.65)" />
+        <circle id="sun-glow" cx="8" cy="0.66" r="0.72" fill="url(#sunGlow)" />
+        <circle id="sun-orb" cx="8" cy="0.66" r="0.20" fill="#FFEFD0" stroke="#7A561E" stroke-width="0.045" />
+      </svg>
+
+      <div id="level-pill">I · Lauds</div>
+
+      <div id="top-bar">
+        <button class="icon-btn" id="btn-cam" title="Reset 3D Camera Angle">Cam</button>
+        <button class="icon-btn" id="btn-levels" title="Select Hour">Hours</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Organ & Piano Soundtrack">Music</button>
+        <button class="icon-btn" id="btn-settings" title="Settings">Settings</button>
+        <button class="icon-btn" id="btn-tests" title="Reference Tests & BFS Solver">Tests</button>
+        <button class="icon-btn" id="btn-restart" title="Restart Level (R)">R</button>
+      </div>
+
+      <!-- Secret last stone brick in the bottom-right corner -->
+      <button id="secret-brick" type="button" aria-label="Corner stone brick"></button>
+
+      <div id="debug-hud"></div>
+      <div id="hint">WASD / Arrows: walk · Q / E or drag: 3D view · Space: kiln · R: restart</div>
+
+      <div id="sunset-banner">
+        <div class="sunset-title">Sunset Fell</div>
+        <div class="sunset-sub">A new dawn rises…</div>
+      </div>
+
+      <!-- Title Screen Overlay (runs live attract mode behind) -->
+      <div id="title-overlay">
+        <div class="title-card">
+          <h1>Leadlight</h1>
+          <div class="subtitle">Walk in your colour · Race the setting sun</div>
+          <div class="title-actions">
+            <button class="enter-btn" id="btn-enter">Begin Journey</button>
+            <button class="secondary-btn" id="btn-skip-intro">Skip Intro &amp; Play</button>
+          </div>
+          <div class="title-hours" id="title-hours"></div>
+          <div class="credits-line">Developed by Vittorio Perassi and Carlo Perassi</div>
+        </div>
+      </div>
+
+      <!-- Opening & Ending Cutscene Overlay -->
+      <div id="cutscene-ui">
+        <div id="cutscene-caption"></div>
+        <div id="ending-credits">Developed by Vittorio Perassi and Carlo Perassi</div>
+        <div id="ending-actions">
+          <button class="enter-btn" id="btn-play-again">Play Again</button>
+          <button class="secondary-btn" id="btn-play-extra">Extra: Moonlit Hall</button>
+          <button class="secondary-btn" id="btn-back-title">Title Screen</button>
+        </div>
+        <button id="btn-skip-cutscene" type="button">Skip &rarr;</button>
+      </div>
+
+      <!-- Levels Modal -->
+      <div class="modal-backdrop" id="modal-levels">
+        <div class="modal">
+          <div class="modal-header">
+            <h2>Canonical Hours</h2>
+            <button class="close-btn" data-close="modal-levels">&times;</button>
+          </div>
+          <div class="level-list" id="level-list"></div>
+        </div>
+      </div>
+
+      <!-- Settings Modal -->
+      <div class="modal-backdrop" id="modal-settings">
+        <div class="modal">
+          <div class="modal-header">
+            <h2>Sanctuary Settings</h2>
+            <button class="close-btn" data-close="modal-settings">&times;</button>
+          </div>
+          <div class="setting-row">
+            <span>Sun Pace (Automatic Dawn &rarr; Dusk)</span>
+            <select id="opt-sun-pace">
+              <option value="36">Relaxed (36s)</option>
+              <option value="28" selected>Normal (28s)</option>
+              <option value="21">Brisk (21s)</option>
+            </select>
+          </div>
+          <label class="setting-row">
+            <span>Bold Colour-Blind Motifs (Chevrons / Dots / Waves)</span>
+            <input type="checkbox" id="opt-bold-motifs" />
+          </label>
+          <label class="setting-row">
+            <span>Reduced Motion (gentler win, no grain/flashes)</span>
+            <input type="checkbox" id="opt-reduced-motion" />
+          </label>
+          <label class="setting-row">
+            <span>Debug Overlay (exact lightAt edges &amp; FPS)</span>
+            <input type="checkbox" id="opt-debug" />
+          </label>
+          <div class="setting-row">
+            <span>Opening Cutscene</span>
+            <button class="mini-btn" id="btn-watch-intro" type="button">Watch Intro</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tests & BFS Solver Modal -->
+      <div class="modal-backdrop" id="modal-tests">
+        <div class="modal">
+          <div class="modal-header">
+            <h2>Rules Verification &amp; BFS Solver</h2>
+            <button class="close-btn" data-close="modal-tests">&times;</button>
+          </div>
+          <div id="test-summary" class="test-summary">Running…</div>
+          <div id="test-list" class="test-list"></div>
+          <div class="solver-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <strong style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;">BFS Shortest-Path Solver</strong>
+              <button class="mini-btn" id="btn-run-solver">Run All 8 Levels</button>
+            </div>
+            <div id="solver-results" style="font-size:12px;color:var(--gold-dim);">
+              Click "Run All 8 Levels" to verify shortest times and watch replays.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Portrait Touch Control Bar -->
+    <div id="touch-bar">
+      <div id="touch-bar-label">Touch &amp; drag to walk · Tap a kiln to re-fire</div>
+      <div id="stick-visual"><div id="stick-knob"></div></div>
+    </div>
+  </div>
+
+  <script>
+  window.onload = () => {
+    'use strict';
+
+    if (typeof THREE === 'undefined') {
+      document.body.innerHTML = '<div style="padding:32px;color:#ffefd0;font-family:Georgia,serif;text-align:center;">Unable to load Three.js 3D library. Please check your connection and reload.</div>';
+      return;
+    }
+
+    /* =========================================================================
+     * 1. EXACT RULES & REFERENCE IMPLEMENTATION (SINGLE SOURCE OF TRUTH)
+     * ========================================================================= */
+    const rad = d => d * Math.PI / 180;
+    const sun = t => ({ az: rad(-50 + 100 * t), el: rad(20 + 40 * Math.sin(Math.PI * t)) });
+
+    function inPoly(p, u, z) {
+      let c = false;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+        const [xi, yi] = p[i], [xj, yj] = p[j];
+        if ((yi > z) !== (yj > z) && u < (xj - xi) * (z - yi) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    }
+
+    function lightAt(level, x, y, t) {
+      let mask = 7;
+      const s = sun(t);
+      for (const p of level.panels) {
+        const d = y - p.y;
+        if (d <= 0) continue;
+        const u = x + d * Math.tan(s.az);
+        const z = d * Math.tan(s.el) / Math.cos(s.az);
+        const hit = p.regions.find(r => inPoly(r.poly, u, z));
+        mask &= hit ? hit.mask : (p.outside === 'clear' ? 7 : 0);
+      }
+      for (const c of level.candles)
+        if ((x - c.x) ** 2 + (y - c.y) ** 2 <= c.r * c.r) mask |= 7;
+      return mask;
+    }
+
+    const supports = (light, player) => light === player || light === 7;
+
+    /* =========================================================================
+     * 2. SEVEN CENTERED & SYMMETRIC CATHEDRAL LEVELS & TEST VECTORS
+     * ========================================================================= */
+    const LEVELS = [
+      {
+        id: "01-lauds", name: "I · Lauds", desc: "Ride the centered crimson beam before dusk",
+        sun0: 0.0, start: { x: 13.5, y: 4.5, mask: 4 }, goal: { x: 2.5, y: 4.5, r: 0.55, mask: 4 },
+        candles: [{ x: 13.5, y: 4.5, r: 0.85 }, { x: 2.5, y: 4.5, r: 0.85 }], kilns: [],
+        panels: [{
+          y: 0, outside: "opaque",
+          regions: [{ poly: [[6.5, 1], [9.5, 1], [9.5, 4.6], [8.0, 5.65], [6.5, 4.6]], mask: 4 }]
+        }]
+      },
+      {
+        id: "02-terce", name: "II · Terce", desc: "Twin symmetric windows and the noon kiln",
+        sun0: 0.0, start: { x: 13.5, y: 4.5, mask: 4 }, goal: { x: 2.5, y: 4.5, r: 0.55, mask: 1 },
+        candles: [{ x: 13.5, y: 4.5, r: 0.85 }, { x: 8.0, y: 2.4, r: 0.92 }, { x: 2.5, y: 4.5, r: 0.85 }],
+        kilns: [{ x: 8.0, y: 2.4, r: 0.52, mask: 1 }],
+        panels: [{
+          y: 0, outside: "opaque",
+          regions: [
+            { poly: [[8.2, 1], [11.8, 1], [11.8, 4.6], [10.0, 5.65], [8.2, 4.6]], mask: 4 },
+            { poly: [[4.2, 1], [7.8, 1], [7.8, 4.6], [6.0, 5.65], [4.2, 4.6]], mask: 1 }
+          ]
+        }]
+      },
+      {
+        id: "03-sext", name: "III · Sext", desc: "Centered gold and cyan merge into emerald",
+        sun0: 0.0, start: { x: 13.4, y: 5.2, mask: 2 }, goal: { x: 2.6, y: 5.2, r: 0.55, mask: 2 },
+        candles: [{ x: 13.4, y: 5.2, r: 0.85 }, { x: 2.6, y: 5.2, r: 0.85 }], kilns: [],
+        panels: [
+          { y: 0, outside: "opaque", regions: [{ poly: [[4.8, 1], [11.2, 1], [11.2, 4.6], [8.0, 5.65], [4.8, 4.6]], mask: 6 }] },
+          { y: 1.3, outside: "clear", regions: [{ poly: [[5.6, 1.5], [10.4, 1.5], [10.4, 4.6], [5.6, 4.6]], mask: 3 }] }
+        ]
+      },
+      {
+        id: "04-vespers", name: "IV · Vespers", desc: "Symmetric emerald morning, sapphire dusk",
+        sun0: 0.0, start: { x: 13.5, y: 5.0, mask: 2 }, goal: { x: 2.5, y: 5.0, r: 0.55, mask: 1 },
+        candles: [{ x: 13.5, y: 5.0, r: 0.85 }, { x: 8.0, y: 2.4, r: 0.92 }, { x: 2.5, y: 5.0, r: 0.85 }],
+        kilns: [{ x: 8.0, y: 2.4, r: 0.52, mask: 1 }],
+        panels: [
+          {
+            y: 0, outside: "opaque",
+            regions: [
+              { poly: [[8.2, 1], [12.8, 1], [12.8, 4.6], [10.5, 5.65], [8.2, 4.6]], mask: 6 },
+              { poly: [[3.2, 1], [7.8, 1], [7.8, 4.6], [5.5, 5.65], [3.2, 4.6]], mask: 5 }
+            ]
+          },
+          {
+            y: 1.2, outside: "clear",
+            regions: [
+              { poly: [[8.2, 1.5], [12.2, 1.5], [12.2, 4.6], [8.2, 4.6]], mask: 3 },
+              { poly: [[3.8, 1.5], [7.8, 1.5], [7.8, 4.6], [3.8, 4.6]], mask: 3 }
+            ]
+          }
+        ]
+      },
+      {
+        id: "05-compline", name: "V · Compline", desc: "Three symmetric lancets, two kilns, one day",
+        sun0: 0.0, start: { x: 13.5, y: 4.5, mask: 4 }, goal: { x: 2.5, y: 4.5, r: 0.55, mask: 5 },
+        candles: [
+          { x: 13.5, y: 4.5, r: 0.85 },
+          { x: 9.65, y: 2.4, r: 0.92 },
+          { x: 6.35, y: 2.4, r: 0.92 },
+          { x: 2.5, y: 4.5, r: 0.85 }
+        ],
+        kilns: [{ x: 9.65, y: 2.4, r: 0.52, mask: 3 }, { x: 6.35, y: 2.4, r: 0.52, mask: 5 }],
+        panels: [{
+          y: 0, outside: "opaque",
+          regions: [
+            { poly: [[9.8, 1], [12.8, 1], [12.8, 4.6], [11.3, 5.65], [9.8, 4.6]], mask: 4 },
+            { poly: [[6.5, 1], [9.5, 1], [9.5, 4.6], [8.0, 5.65], [6.5, 4.6]], mask: 3 },
+            { poly: [[3.2, 1], [6.2, 1], [6.2, 4.6], [4.7, 5.65], [3.2, 4.6]], mask: 5 }
+          ]
+        }]
+      },
+      {
+        id: "06-matins", name: "VI · Matins", desc: "Centered grand window filtered into ruby and gold",
+        sun0: 0.0, start: { x: 13.5, y: 5.0, mask: 4 }, goal: { x: 2.5, y: 5.0, r: 0.55, mask: 6 },
+        candles: [{ x: 13.5, y: 5.0, r: 0.85 }, { x: 8.0, y: 2.4, r: 0.92 }, { x: 2.5, y: 5.0, r: 0.85 }],
+        kilns: [{ x: 8.0, y: 2.4, r: 0.52, mask: 6 }],
+        panels: [
+          { y: 0, outside: "opaque", regions: [{ poly: [[3.6, 1], [12.4, 1], [12.4, 4.6], [8.0, 5.65], [3.6, 4.6]], mask: 6 }] },
+          { y: 1.2, outside: "clear", regions: [{ poly: [[8.1, 1.5], [12.2, 1.5], [12.2, 4.6], [8.1, 4.6]], mask: 5 }] }
+        ]
+      },
+      {
+        id: "07-vigils", name: "VII · Vigils", desc: "Symmetric cathedral finale before dusk",
+        sun0: 0.0, start: { x: 13.5, y: 5.0, mask: 4 }, goal: { x: 2.5, y: 5.0, r: 0.55, mask: 2 },
+        candles: [{ x: 13.5, y: 5.0, r: 0.85 }, { x: 8.0, y: 2.4, r: 0.92 }, { x: 2.5, y: 5.0, r: 0.85 }],
+        kilns: [{ x: 8.0, y: 2.4, r: 0.52, mask: 2 }],
+        panels: [
+          {
+            y: 0, outside: "opaque",
+            regions: [
+              { poly: [[8.2, 1], [12.8, 1], [12.8, 4.6], [10.5, 5.65], [8.2, 4.6]], mask: 6 },
+              { poly: [[3.2, 1], [7.8, 1], [7.8, 4.6], [5.5, 5.65], [3.2, 4.6]], mask: 3 }
+            ]
+          },
+          {
+            y: 1.2, outside: "clear",
+            regions: [
+              { poly: [[8.2, 1.5], [12.2, 1.5], [12.2, 4.6], [8.2, 4.6]], mask: 5 },
+              { poly: [[3.8, 1.5], [7.8, 1.5], [7.8, 4.6], [3.8, 4.6]], mask: 6 }
+            ]
+          }
+        ]
+      },
+      {
+        id: "08-nocturne", name: "Extra · Nocturne", desc: "Bonus moonlit hall — silver moonlight weaves sapphire and frost",
+        moonlit: true,
+        extra: true,
+        sun0: 0.0, start: { x: 13.5, y: 5.0, mask: 1 }, goal: { x: 2.5, y: 5.0, r: 0.55, mask: 3 },
+        candles: [{ x: 13.5, y: 5.0, r: 0.85 }, { x: 8.0, y: 2.4, r: 0.92 }, { x: 2.5, y: 5.0, r: 0.85 }],
+        kilns: [{ x: 8.0, y: 2.4, r: 0.52, mask: 3 }],
+        panels: [
+          {
+            y: 0, outside: "opaque",
+            regions: [
+              { poly: [[8.2, 1], [12.8, 1], [12.8, 4.6], [10.5, 5.65], [8.2, 4.6]], mask: 3 },
+              { poly: [[3.2, 1], [7.8, 1], [7.8, 4.6], [5.5, 5.65], [3.2, 4.6]], mask: 7 }
+            ]
+          },
+          {
+            y: 1.2, outside: "clear",
+            regions: [
+              { poly: [[8.2, 1.5], [12.2, 1.5], [12.2, 4.6], [8.2, 4.6]], mask: 5 },
+              { poly: [[3.8, 1.5], [7.8, 1.5], [7.8, 4.6], [3.8, 4.6]], mask: 3 }
+            ]
+          }
+        ]
+      }
+    ];
+
+    const INTRO_LEVEL = {
+      id: "00-prologue",
+      name: "Prologue",
+      sun0: 0.18,
+      start: { x: 6.2, y: 3.4, mask: 4 },
+      goal: { x: 2.5, y: 4.5, r: 0.55, mask: 4 },
+      candles: [{ x: 13.5, y: 4.5, r: 0.85 }, { x: 2.5, y: 4.5, r: 0.85 }],
+      kilns: [],
+      panels: [{
+        y: 0, outside: "opaque",
+        regions: [{ poly: [[3.6, 1.0], [12.4, 1.0], [12.4, 5.2], [8.0, 5.75], [3.6, 5.2]], mask: 7 }]
+      }]
+    };
+
+    const TEST_VECTORS = [
+      ["01-lauds", 13.5, 4.5, 0.25, 7],
+      ["01-lauds", 4.29, 1.21, 0.58, 0],
+      ["01-lauds", 8.0, 2.0, 0.50, 4],
+      ["02-terce", 10.0, 2.0, 0.50, 4],
+      ["02-terce", 6.0, 2.0, 0.50, 1],
+      ["03-sext", 8.0, 2.5, 0.50, 2],
+      ["03-sext", 5.2, 2.0, 0.50, 6],
+      ["04-vespers", 10.5, 2.4, 0.50, 2],
+      ["04-vespers", 5.5, 2.4, 0.50, 1],
+      ["06-matins", 10.0, 2.4, 0.50, 4],
+      ["06-matins", 6.0, 2.4, 0.50, 6],
+      ["07-vigils", 10.5, 2.4, 0.50, 4],
+      ["07-vigils", 5.5, 2.4, 0.50, 2],
+      ["08-nocturne", 10.5, 2.4, 0.50, 1],
+      ["08-nocturne", 5.5, 2.4, 0.50, 3]
+    ];
+
+    /* =========================================================================
+     * 3. CONSTANTS, AUTOMATIC-SUN SIMULATION (120 HZ) & LAYERED BFS SOLVER
+     * ========================================================================= */
+    const STAGE_W = 16.0;
+    const STAGE_H = 9.15;
+    const WORLD_W = 16.0;
+    const WORLD_H = 9.0;
+    const EDGE_MARGIN = 0.3;
+    const SIM_HZ = 120;
+    const SIM_DT = 1 / SIM_HZ;
+    const WALK_SPEED = 3.0;
+    const GRACE_TIME = 0.35;
+    const SHATTER_TIME = 0.65;
+    const WIN_DURATION = 4.0;
+
+    const PALETTE_RGB = {
+      0: [0.043, 0.047, 0.078],
+      1: [0.118, 0.247, 0.878],
+      2: [0.059, 0.663, 0.345],
+      3: [0.122, 0.722, 0.820],
+      4: [0.831, 0.078, 0.165],
+      5: [0.631, 0.169, 0.839],
+      6: [1.000, 0.690, 0.122],
+      7: [1.000, 0.937, 0.816],
+    };
+
+    const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+    // Keep the circular rose window cleanly separated from the nearest north-wall stained-glass window
+    function getRoundelPos(level) {
+      let minWinX = 8.0;
+      if (level.panels && level.panels[0]) {
+        for (const reg of level.panels[0].regions) {
+          for (const [ux] of reg.poly) {
+            if (ux < minWinX) minWinX = ux;
+          }
+        }
+      }
+      const r = 0.56;
+      const x = clamp(Math.min(level.goal.x, minWinX - 1.55), 1.32, 2.35);
+      return { x, z: 4.2, r };
+    }
+
+    function sunArcPoint(t) {
+      const u = 1 - t;
+      return [
+        u * u * 2.0 + 2 * u * t * 8.0 + t * t * 14.0,
+        u * u * 1.25 + 2 * u * t * 0.08 + t * t * 1.25,
+      ];
+    }
+
+    function createSim(level, initialT, dayDuration = 28) {
+      const t = clamp(initialT !== undefined ? initialT : level.sun0, 0, 1);
+      return {
+        level,
+        dayDuration,
+        x: level.start.x,
+        y: level.start.y,
+        color: level.start.mask,
+        t,
+        checkpoint: { x: level.start.x, y: level.start.y, mask: level.start.mask },
+        dangerTime: 0,
+        shatterTime: 0,
+        shatterOrigin: { x: level.start.x, y: level.start.y },
+        won: false,
+        winTime: 0,
+        winStartT: t,
+        winOrigin: { x: level.start.x, y: level.start.y },
+        sunsetFailed: false,
+        sunsetTime: 0,
+        facing: -1,
+        yaw: -Math.PI * 0.5,
+        walkPhase: 0,
+        moving: false,
+        jumpHeight: 0,
+        jumpVel: 0,
+        jumpSpin: 0,
+        cornerJumpCooldown: 0,
+        underLight: lightAt(level, level.start.x, level.start.y, t),
+        justKilned: false,
+        justShattered: false,
+        justWon: false,
+        justSunset: false,
+        justJumped: false,
+        wasDanger: false,
+      };
+    }
+
+    function triggerStatueJump(s) {
+      if (s.shatterTime > 0 || s.won || s.sunsetFailed) return false;
+      s.jumpVel = 5.6;
+      s.jumpSpin = Math.PI * 2.0;
+      s.justJumped = true;
+      return true;
+    }
+
+    function stepSim(s, input) {
+      s.justKilned = false;
+      s.justShattered = false;
+      s.justWon = false;
+      s.justSunset = false;
+      s.justJumped = false;
+
+      if (s.cornerJumpCooldown > 0) s.cornerJumpCooldown -= SIM_DT;
+
+      // Update playful Easter egg jump arc
+      if (s.jumpHeight > 0 || s.jumpVel !== 0) {
+        s.jumpHeight += s.jumpVel * SIM_DT;
+        s.jumpVel -= 15.5 * SIM_DT;
+        s.jumpSpin = Math.max(0, s.jumpSpin - SIM_DT * 8.6);
+        if (s.jumpHeight <= 0) {
+          s.jumpHeight = 0;
+          s.jumpVel = 0;
+          s.jumpSpin = 0;
+        }
+      }
+
+      if (s.won) {
+        s.winTime += SIM_DT;
+        if (s.winTime > 1.1) {
+          const sweep = clamp((s.winTime - 1.1) / 2.2, 0, 1);
+          const ease = sweep * sweep * (3 - 2 * sweep);
+          const targetT = s.winStartT < 0.5 ? 0.92 : 0.12;
+          s.t = s.winStartT + (targetT - s.winStartT) * ease;
+        }
+        return;
+      }
+
+      if (s.sunsetFailed) {
+        s.sunsetTime += SIM_DT;
+        s.moving = false;
+        return;
+      }
+
+      // Automatic sun advances steadily from dawn (0) to dusk (1)
+      s.t += SIM_DT / s.dayDuration;
+      if (s.t >= 1.0) {
+        s.t = 1.0;
+        s.sunsetFailed = true;
+        s.sunsetTime = 0;
+        s.justSunset = true;
+        s.moving = false;
+        return;
+      }
+
+      if (s.shatterTime > 0) {
+        s.shatterTime -= SIM_DT;
+        s.moving = false;
+        if (s.shatterTime <= 0) {
+          s.shatterTime = 0;
+          s.dangerTime = 0;
+          s.x = s.checkpoint.x;
+          s.y = s.checkpoint.y;
+          s.color = s.checkpoint.mask;
+          s.underLight = lightAt(s.level, s.x, s.y, s.t);
+        }
+        return;
+      }
+
+      let vx = input.vx;
+      let vy = input.vy;
+      const mag = Math.hypot(vx, vy);
+      if (mag > 1) { vx /= mag; vy /= mag; }
+      s.moving = mag > 0.02;
+      if (s.moving) {
+        s.walkPhase += SIM_DT * 8.2 * Math.min(1, mag);
+        if (Math.abs(vx) > 0.02) s.facing = vx > 0 ? 1 : -1;
+        const targetYaw = Math.atan2(vx, vy);
+        let diff = targetYaw - s.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        s.yaw += diff * Math.min(1, SIM_DT * 12);
+      }
+
+      s.x = clamp(s.x + vx * WALK_SPEED * SIM_DT, EDGE_MARGIN, WORLD_W - EDGE_MARGIN);
+      s.y = clamp(s.y + vy * WALK_SPEED * SIM_DT, EDGE_MARGIN, WORLD_H - EDGE_MARGIN);
+
+      // Easter egg: walking right onto the far-right bottom corner brick makes her jump!
+      if (s.x >= WORLD_W - 0.85 && s.y >= WORLD_H - 0.85 && s.jumpHeight === 0 && s.cornerJumpCooldown <= 0) {
+        triggerStatueJump(s);
+        s.cornerJumpCooldown = 1.1;
+      }
+
+      if (input.useKiln) {
+        for (const k of s.level.kilns) {
+          const dx = s.x - k.x, dy = s.y - k.y;
+          if (dx * dx + dy * dy <= k.r * k.r && s.color !== k.mask) {
+            s.color = k.mask;
+            s.justKilned = true;
+            break;
+          }
+        }
+      }
+
+      for (const c of s.level.candles) {
+        const dx = s.x - c.x, dy = s.y - c.y;
+        if (dx * dx + dy * dy <= c.r * c.r) {
+          s.checkpoint = { x: c.x, y: c.y, mask: s.color };
+          break;
+        }
+      }
+
+      const g = s.level.goal;
+      const gdx = s.x - g.x, gdy = s.y - g.y;
+      if (gdx * gdx + gdy * gdy <= g.r * g.r && s.color === g.mask) {
+        s.won = true;
+        s.justWon = true;
+        s.winTime = 0;
+        s.winStartT = s.t;
+        s.winOrigin = { x: s.x, y: s.y };
+        s.dangerTime = 0;
+        s.underLight = lightAt(s.level, s.x, s.y, s.t);
+        return;
+      }
+
+      const light = lightAt(s.level, s.x, s.y, s.t);
+      s.underLight = light;
+      if (supports(light, s.color)) {
+        s.dangerTime = Math.max(0, s.dangerTime - SIM_DT * 2.5);
+        s.wasDanger = false;
+      } else {
+        s.dangerTime += SIM_DT;
+        if (s.dangerTime >= GRACE_TIME) {
+          s.shatterOrigin = { x: s.x, y: s.y };
+          s.shatterTime = SHATTER_TIME;
+          s.dangerTime = GRACE_TIME;
+          s.justShattered = true;
+        }
+      }
+    }
+
+    /* ---- Layered Auto-Sun BFS Solver (0.25 grid, 0.125s tick, monotonic auto-sun) ---- */
+    function solveLevelBFS(level, dayDuration = 28) {
+      const GRID = 0.25, HALF = 0.125;
+      const GX = 65, GY = 37, COLS = 8;
+      const CELLS = GX * GY * COLS;
+      const STEPS = Math.round(dayDuration / 0.125);
+      const encCell = (gx, gy, c) => (gx * GY + gy) * COLS + c;
+      const decCell = id => {
+        const c = id % COLS; let q = (id - c) / COLS;
+        const gy = q % GY; const gx = (q - gy) / GY;
+        return [gx, gy, c];
+      };
+
+      const safeAt = (gx2, gy2, t) => {
+        const x = gx2 * HALF, y = gy2 * HALF;
+        if (x < EDGE_MARGIN || x > WORLD_W - EDGE_MARGIN || y < EDGE_MARGIN || y > WORLD_H - EDGE_MARGIN) return 0;
+        const pts = [[x,y],[x,y-0.08],[x,y+0.08],[x+0.08,y],[x-0.08,y]];
+        let ok = 0xff;
+        for (const [px, py] of pts) {
+          const m = lightAt(level, px, py, t);
+          if (m !== 7) { ok &= (1 << m); if (!ok) break; }
+        }
+        return ok;
+      };
+
+      const startSt = Math.round(level.sun0 * STEPS);
+      const sCell = encCell(Math.round(level.start.x / GRID), Math.round(level.start.y / GRID), level.start.mask);
+
+      const parent = new Int32Array((STEPS + 1) * CELLS).fill(-1);
+      let frontier = [sCell];
+      let nextVisited = new Uint8Array(CELLS);
+
+      const gX = level.goal.x, gY = level.goal.y, gR2 = level.goal.r * level.goal.r, gM = level.goal.mask;
+      let goalStep = -1, goalCell = -1;
+
+      for (let st = startSt; st < STEPS && goalCell === -1; st++) {
+        const tMid = (st + 0.5) / STEPS;
+        const tNext = (st + 1) / STEPS;
+        const nextFrontier = [];
+        nextVisited.fill(0);
+
+        // Cache safe masks per (gx2, gy2) for this single time slice
+        const midCache = new Int16Array(129 * 73).fill(-1);
+        const dstCache = new Int16Array(129 * 73).fill(-1);
+        const getMid = (gx2, gy2) => {
+          const k = gx2 * 73 + gy2;
+          return midCache[k] !== -1 ? midCache[k] : (midCache[k] = safeAt(gx2, gy2, tMid));
+        };
+        const getDst = (gx2, gy2) => {
+          const k = gx2 * 73 + gy2;
+          return dstCache[k] !== -1 ? dstCache[k] : (dstCache[k] = safeAt(gx2, gy2, tNext));
+        };
+
+        const nextBase = (st + 1) * CELLS;
+
+        for (let fi = 0; fi < frontier.length; fi++) {
+          const cur = frontier[fi];
+          const [gx, gy, col] = decCell(cur);
+          if (col === gM) {
+            const dx = gx * GRID - gX, dy = gy * GRID - gY;
+            if (dx * dx + dy * dy <= gR2) { goalStep = st; goalCell = cur; break; }
+          }
+          const bit = 1 << col;
+
+          // Kiln transition
+          if (level.kilns.length) {
+            const cx = gx * GRID, cy = gy * GRID;
+            for (const k of level.kilns) {
+              if (k.mask === col) continue;
+              const dx = cx - k.x, dy = cy - k.y;
+              if (dx * dx + dy * dy <= k.r * k.r && (getDst(gx * 2, gy * 2) & (1 << k.mask))) {
+                const nc = encCell(gx, gy, k.mask);
+                if (!nextVisited[nc]) {
+                  nextVisited[nc] = 1;
+                  parent[nextBase + nc] = cur;
+                  nextFrontier.push(nc);
+                }
+              }
+            }
+          }
+
+          // Stay or 8-neighbour walk while sun advances one tick
+          for (let dx = -1; dx <= 1; dx++) {
+            const ngx = gx + dx; if (ngx < 0 || ngx >= GX) continue;
+            for (let dy = -1; dy <= 1; dy++) {
+              const ngy = gy + dy; if (ngy < 0 || ngy >= GY) continue;
+              const nc = encCell(ngx, ngy, col);
+              if (nextVisited[nc]) continue;
+              if (!(getDst(ngx * 2, ngy * 2) & bit)) continue;
+              if (!(getMid(gx * 2 + dx, gy * 2 + dy) & bit)) continue;
+              nextVisited[nc] = 1;
+              parent[nextBase + nc] = cur;
+              nextFrontier.push(nc);
+            }
+          }
+        }
+        frontier = nextFrontier;
+        if (!frontier.length) break;
+      }
+
+      if (goalCell === -1) return { solvable: false, seconds: -1, ticks: [] };
+      const path = [];
+      let c = goalCell;
+      for (let st = goalStep; st >= startSt; st--) {
+        path.push(c);
+        c = parent[st * CELLS + c];
+      }
+      path.reverse();
+
+      const scale = GRID / (0.125 * WALK_SPEED);
+      const ticks = [];
+      for (let i = 1; i < path.length; i++) {
+        const [gx0, gy0, c0] = decCell(path[i - 1]);
+        const [gx1, gy1, c1] = decCell(path[i]);
+        if (c1 !== c0) ticks.push({ vx: 0, vy: 0, useKiln: true });
+        else ticks.push({ vx: (gx1 - gx0) * scale, vy: (gy1 - gy0) * scale, useKiln: false });
+      }
+      return { solvable: true, seconds: ticks.length * 0.125, ticks };
+    }
+
+    class ReplayDriver {
+      constructor(ticks) {
+        this.ticks = ticks;
+        this.idx = 0;
+        this.sub = 0;
+      }
+      get done() { return this.idx >= this.ticks.length; }
+      next() {
+        if (this.done) return { vx: 0, vy: 0, useKiln: false };
+        const f = this.ticks[this.idx];
+        const out = { vx: f.vx, vy: f.vy, useKiln: f.useKiln && this.sub === 0 };
+        if (++this.sub >= 15) { this.sub = 0; this.idx++; }
+        return out;
+      }
+    }
+
+    /* =========================================================================
+     * 4. CHILL PIPE ORGAN + FELT PIANO BEAT ENGINE (~54 BPM, PURE WEB AUDIO)
+     * ========================================================================= */
+    class CathedralBeatEngine {
+      constructor() {
+        this.ctx = null;
+        this.master = null;
+        this.masterConnected = false;
+        this.reverb = null;
+        this.revGain = null;
+        this.noiseBuf = null;
+        this.muted = false;
+        this.timer = null;
+        this.nextNoteTime = 0;
+        this.step = 0; // 16th-note step (0..63 = 4 bars)
+        this.bpm = 54;
+        this.lightMask = 7;
+        this.activeSources = new Set();
+
+        // Soulful 4-bar cathedral progression: Dm9 -> Bbmaj7 -> Gm9 -> A7sus4
+        this.chords = [
+          { bass: 38, organ: [50, 57, 60, 64, 65], piano: [69, 72, 74, 76, 77] }, // Dm9
+          { bass: 34, organ: [46, 53, 57, 62, 65], piano: [65, 69, 72, 74, 77] }, // Bbmaj7
+          { bass: 43, organ: [43, 50, 53, 57, 58], piano: [67, 70, 74, 77, 81] }, // Gm9
+          { bass: 45, organ: [45, 52, 55, 57, 62], piano: [64, 69, 72, 74, 76] }, // A7sus4
+        ];
+
+        // Spacious, unhurried felt-piano melody (step -> index into chord.piano, -1 = rest)
+        this.melody = [
+          0, -1, -1, -1,  2, -1, -1, -1,  4, -1, -1, -1,  2, -1, -1, -1,
+          2, -1, -1, -1,  3, -1, -1, -1,  4, -1, -1, 2,   -1, -1, 1, -1,
+          1, -1, -1, -1,  2, -1, -1, -1,  3, -1, -1, -1,  2, -1, -1, -1,
+          3, -1, -1, 2,   -1, -1, 1, -1,  0, -1, -1, -1,  -1, -1, -1, -1
+        ];
+      }
+
+      midiToFreq(m) {
+        return 440 * Math.pow(2, (m - 69) / 12);
+      }
+
+      trackSource(node) {
+        this.activeSources.add(node);
+        node.onended = () => {
+          this.activeSources.delete(node);
+          try { node.disconnect(); } catch {}
+        };
+      }
+
+      startScheduler() {
+        if (this.timer || this.muted || !this.ctx) return;
+        this.nextNoteTime = this.ctx.currentTime + 0.08;
+        this.timer = setInterval(() => this.schedule(), 40);
+      }
+
+      stopScheduler() {
+        if (this.timer) {
+          clearInterval(this.timer);
+          this.timer = null;
+        }
+      }
+
+      init() {
+        if (this.muted) return;
+        if (this.ctx) {
+          if (!this.masterConnected && this.master) {
+            this.master.connect(this.ctx.destination);
+            this.masterConnected = true;
+          }
+          const now = this.ctx.currentTime;
+          if (this.master) {
+            this.master.gain.cancelScheduledValues(now);
+            this.master.gain.setValueAtTime(0.42, now);
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          this.startScheduler();
+          return;
+        }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.42;
+        this.master.connect(this.ctx.destination);
+        this.masterConnected = true;
+
+        // Algorithmic cathedral stone reverb impulse (2.6s warm tail)
+        const sr = this.ctx.sampleRate;
+        const len = Math.floor(sr * 2.6);
+        const ir = this.ctx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = ir.getChannelData(ch);
+          let lp = 0;
+          for (let i = 0; i < len; i++) {
+            const env = Math.pow(1 - i / len, 2.7);
+            const raw = (Math.random() * 2 - 1) * env;
+            lp = lp * 0.74 + raw * 0.26;
+            d[i] = lp;
+          }
+        }
+        this.reverb = this.ctx.createConvolver();
+        this.reverb.buffer = ir;
+        this.revGain = this.ctx.createGain();
+        this.revGain.gain.value = 0.46;
+        this.reverb.connect(this.revGain);
+        this.revGain.connect(this.master);
+
+        // Shared noise buffer for brushed percussion
+        const nLen = Math.floor(sr * 0.5);
+        this.noiseBuf = this.ctx.createBuffer(1, nLen, sr);
+        const nd = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+
+        this.startScheduler();
+      }
+
+      setMuted(m) {
+        this.muted = m;
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (m) {
+          // Immediately halt scheduler, kill all active nodes, disconnect master, and suspend context
+          this.stopScheduler();
+          for (const node of this.activeSources) {
+            try { node.stop(0); } catch {}
+            try { node.disconnect(); } catch {}
+          }
+          this.activeSources.clear();
+          if (this.master) {
+            this.master.gain.cancelScheduledValues(now);
+            this.master.gain.setValueAtTime(0, now);
+            this.master.gain.value = 0;
+            if (this.masterConnected) {
+              try { this.master.disconnect(); } catch {}
+              this.masterConnected = false;
+            }
+          }
+          if (this.ctx.state === 'running') {
+            this.ctx.suspend().catch(() => {});
+          }
+        } else {
+          if (this.master && !this.masterConnected) {
+            this.master.connect(this.ctx.destination);
+            this.masterConnected = true;
+          }
+          if (this.master) {
+            this.master.gain.cancelScheduledValues(now);
+            this.master.gain.setValueAtTime(0.42, now);
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          this.startScheduler();
+        }
+      }
+
+      setLightMask(mask) {
+        this.lightMask = mask;
+      }
+
+      schedule() {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+        const sixteenth = (60 / this.bpm) / 4;
+        // Prevent speed-up catch-up bursts after tab switches or pauses
+        if (this.nextNoteTime < this.ctx.currentTime - 0.16) {
+          this.nextNoteTime = this.ctx.currentTime + 0.05;
+        }
+        let guard = 0;
+        while (this.nextNoteTime < this.ctx.currentTime + 0.14 && guard++ < 4) {
+          const swing = (this.step % 2 === 1) ? sixteenth * 0.10 : 0;
+          this.triggerStep(this.step, this.nextNoteTime + swing, sixteenth);
+          this.nextNoteTime += sixteenth;
+          this.step = (this.step + 1) % 64;
+        }
+      }
+
+      triggerStep(step, time, sixteenth) {
+        const bar = Math.floor(step / 16);
+        const beatStep = step % 16;
+        const chord = this.chords[bar];
+
+        // 1. Slow Cathedral Pipe Organ swell on beat 1 of each bar
+        if (beatStep === 0) {
+          const dur = sixteenth * 15.0;
+          this.playOrganChord(chord.bass, chord.organ, time, dur);
+        }
+
+        // 2. Warm Felt Piano contemplative melody
+        const melIdx = this.melody[step];
+        if (melIdx >= 0) {
+          const note = chord.piano[melIdx % chord.piano.length];
+          this.playFeltPiano(note, time, 0.16, sixteenth * 6.5);
+        } else if (beatStep === 8) {
+          const vNote = chord.organ[2];
+          this.playFeltPiano(vNote, time, 0.075, sixteenth * 5.0);
+        }
+
+        // Subtle colour-bit shimmer on beat 4 when standing in coloured light
+        if (beatStep === 12 && this.lightMask > 0 && this.lightMask < 7) {
+          const bitOffset = (this.lightMask & 4) ? 12 : ((this.lightMask & 2) ? 7 : 0);
+          this.playFeltPiano(chord.piano[0] + bitOffset, time, 0.042, sixteenth * 4.0);
+        }
+
+        // 3. Slow Half-Time Chill Percussion
+        if (beatStep === 0 || beatStep === 10) {
+          this.playKick(time, beatStep === 0 ? 0.30 : 0.19);
+        }
+        if (beatStep === 8) {
+          this.playBrushSnare(time, 0.13);
+        }
+        if (beatStep % 4 === 0) {
+          this.playHat(time, beatStep === 0 ? 0.036 : 0.022);
+        }
+      }
+
+      playOrganChord(bassMidi, notes, time, dur) {
+        if (this.muted || !this.ctx) return;
+        const ctx = this.ctx;
+        const bus = ctx.createGain();
+        const filt = ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(540, time);
+        filt.frequency.linearRampToValueAtTime(1020, time + dur * 0.45);
+        filt.frequency.exponentialRampToValueAtTime(460, time + dur);
+
+        bus.gain.setValueAtTime(0.0001, time);
+        bus.gain.linearRampToValueAtTime(0.11, time + 0.55);
+        bus.gain.setValueAtTime(0.095, time + dur * 0.65);
+        bus.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.2);
+
+        bus.connect(filt);
+        filt.connect(this.master);
+        filt.connect(this.reverb);
+
+        const all = [bassMidi, ...notes];
+        all.forEach((m, i) => {
+          const f = this.midiToFreq(m);
+          const o1 = ctx.createOscillator();
+          const o2 = ctx.createOscillator();
+          const g = ctx.createGain();
+          o1.type = i === 0 ? 'triangle' : 'sawtooth';
+          o2.type = 'sine';
+          o1.frequency.setValueAtTime(f, time);
+          o2.frequency.setValueAtTime(f * (i === 0 ? 2 : 1.0025), time);
+          g.gain.value = i === 0 ? 0.42 : 0.15;
+          o1.connect(g); o2.connect(g); g.connect(bus);
+          this.trackSource(o1); this.trackSource(o2);
+          o1.start(time); o2.start(time);
+          o1.stop(time + dur + 0.25); o2.stop(time + dur + 0.25);
+        });
+      }
+
+      playFeltPiano(midi, time, vel, dur) {
+        if (this.muted || !this.ctx) return;
+        const ctx = this.ctx;
+        const f = this.midiToFreq(midi);
+        const out = ctx.createGain();
+        const filt = ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(2000, time);
+        filt.frequency.exponentialRampToValueAtTime(480, time + dur);
+
+        out.gain.setValueAtTime(0.0001, time);
+        out.gain.linearRampToValueAtTime(vel, time + 0.016);
+        out.gain.exponentialRampToValueAtTime(vel * 0.28, time + 0.40);
+        out.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+        const o1 = ctx.createOscillator();
+        const o2 = ctx.createOscillator();
+        o1.type = 'triangle';
+        o2.type = 'sine';
+        o1.frequency.setValueAtTime(f, time);
+        o2.frequency.setValueAtTime(f * 2.0, time);
+        const g2 = ctx.createGain();
+        g2.gain.value = 0.22;
+
+        o1.connect(filt);
+        o2.connect(g2); g2.connect(filt);
+        filt.connect(out);
+        out.connect(this.master);
+        out.connect(this.reverb);
+
+        this.trackSource(o1); this.trackSource(o2);
+        o1.start(time); o2.start(time);
+        o1.stop(time + dur + 0.05); o2.stop(time + dur + 0.05);
+      }
+
+      playKick(time, vel) {
+        if (this.muted || !this.ctx) return;
+        const ctx = this.ctx;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(106, time);
+        osc.frequency.exponentialRampToValueAtTime(40, time + 0.14);
+        g.gain.setValueAtTime(vel, time);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + 0.34);
+        osc.connect(g);
+        g.connect(this.master);
+        this.trackSource(osc);
+        osc.start(time);
+        osc.stop(time + 0.36);
+      }
+
+      playBrushSnare(time, vel) {
+        if (this.muted || !this.ctx) return;
+        const ctx = this.ctx;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const filt = ctx.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.value = 1480;
+        filt.Q.value = 0.85;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(vel, time);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + 0.20);
+        src.connect(filt); filt.connect(g);
+        g.connect(this.master);
+        g.connect(this.reverb);
+        this.trackSource(src);
+        src.start(time);
+        src.stop(time + 0.22);
+      }
+
+      playHat(time, vel) {
+        if (this.muted || !this.ctx) return;
+        const ctx = this.ctx;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const filt = ctx.createBiquadFilter();
+        filt.type = 'highpass';
+        filt.frequency.value = 6200;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(vel, time);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+        src.connect(filt); filt.connect(g);
+        g.connect(this.master);
+        this.trackSource(src);
+        src.start(time);
+        src.stop(time + 0.07);
+      }
+
+      playCrack(heavy = false) {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const n = heavy ? 6 : 2;
+        for (let i = 0; i < n; i++) {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          const sf = (heavy ? 1500 : 2300) + Math.random() * 1900;
+          osc.frequency.setValueAtTime(sf, now + i * 0.025);
+          osc.frequency.exponentialRampToValueAtTime(340 + Math.random() * 420, now + i * 0.025 + 0.13);
+          g.gain.setValueAtTime(heavy ? 0.16 : 0.07, now + i * 0.025);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.025 + 0.15);
+          osc.connect(g); g.connect(this.master); g.connect(this.reverb);
+          this.trackSource(osc);
+          osc.start(now + i * 0.025);
+          osc.stop(now + i * 0.025 + 0.17);
+        }
+      }
+
+      playKiln() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        [62, 69, 74, 81].forEach((m, i) => {
+          this.playFeltPiano(m, now + i * 0.055, 0.15, 0.9);
+        });
+      }
+
+      playWin() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        this.playOrganChord(38, [50, 57, 62, 66, 69, 74], now, 3.6);
+        [62, 66, 69, 74, 78, 81, 86].forEach((m, i) => {
+          this.playFeltPiano(m, now + 0.12 + i * 0.11, 0.16, 1.8);
+        });
+      }
+
+      playSunset() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        [62, 57, 53, 50].forEach((m, i) => {
+          this.playFeltPiano(m, now + i * 0.18, 0.14, 1.4);
+        });
+      }
+
+      playJump() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        [74, 78, 81, 86].forEach((m, i) => {
+          this.playFeltPiano(m, now + i * 0.045, 0.15, 0.65);
+        });
+      }
+    }
+
+    /* =========================================================================
+     * 5. PROCEDURAL 1024x512 GOTHIC TRACERY & VORONOI GLASS TEXTURE BAKER
+     * ========================================================================= */
+    function bakePanelDataTextures(panel) {
+      const W = 1024, H = 512;
+      const data = new Uint8Array(W * H * 4);
+
+      const GX = 26, GY = 11;
+      const seeds = [];
+      let s = 1337 + Math.round(panel.y * 100);
+      const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+      for (let gx = 0; gx < GX; gx++) {
+        for (let gy = 0; gy < GY; gy++) {
+          seeds.push({
+            x: (gx + 0.14 + rand() * 0.72) * (16 / GX),
+            y: (gy + 0.14 + rand() * 0.72) * (6 / GY),
+            lum: 0.74 + rand() * 0.48,
+            tilt: rand(),
+          });
+        }
+      }
+
+      const regs = panel.regions.map(r => {
+        let minX = 99, maxX = -99, minZ = 99, maxZ = -99;
+        for (const [u, z] of r.poly) {
+          if (u < minX) minX = u; if (u > maxX) maxX = u;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+        return { ...r, minX, maxX, minZ, maxZ, cx: (minX + maxX) * 0.5, w: maxX - minX, h: maxZ - minZ };
+      });
+
+      const edgeDist = (poly, u, z) => {
+        let md = 99;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const [ax, ay] = poly[j], [bx, by] = poly[i];
+          const pax = u - ax, pay = z - ay, bax = bx - ax, bay = by - ay;
+          const h = clamp((pax * bax + pay * bay) / Math.max(bax * bax + bay * bay, 1e-5), 0, 1);
+          const d = Math.hypot(pax - bax * h, pay - bay * h);
+          if (d < md) md = d;
+        }
+        return md;
+      };
+
+      const cellW = 16 / GX, cellH = 6 / GY;
+
+      for (let py = 0; py < H; py++) {
+        const z = ((py + 0.5) / H) * 6.0;
+        const cy = clamp(Math.floor(z / cellH), 0, GY - 1);
+        for (let px = 0; px < W; px++) {
+          const u = ((px + 0.5) / W) * 16.0;
+          let hit = null;
+          for (const r of regs) {
+            if (u >= r.minX && u <= r.maxX && z >= r.minZ && z <= r.maxZ && inPoly(r.poly, u, z)) {
+              hit = r; break;
+            }
+          }
+          const idx = (py * W + px) * 4;
+          if (!hit) {
+            data[idx] = 0;
+            data[idx + 1] = 0;
+            data[idx + 2] = 0;
+            data[idx + 3] = panel.outside === 'clear' ? 255 : 0;
+            continue;
+          }
+
+          const cx = clamp(Math.floor(u / cellW), 0, GX - 1);
+          let d1 = 99, d2 = 99, best = seeds[0];
+          for (let oy = -1; oy <= 1; oy++) {
+            const ny = cy + oy; if (ny < 0 || ny >= GY) continue;
+            for (let ox = -1; ox <= 1; ox++) {
+              const nx = cx + ox; if (nx < 0 || nx >= GX) continue;
+              const sd = seeds[nx * GY + ny];
+              const d = Math.hypot(u - sd.x, z - sd.y);
+              if (d < d1) { d2 = d1; d1 = d; best = sd; }
+              else if (d < d2) { d2 = d; }
+            }
+          }
+
+          const vEdge = d2 - d1;
+          const pEdge = edgeDist(hit.poly, u, z);
+          const thinLead = clamp((vEdge - 0.015) / 0.022, 0, 1);
+          const thickLead = clamp((pEdge - 0.055) / 0.045, 0, 1);
+
+          let tracery = 1.0;
+          if (panel.y === 0) {
+            const relX = u - hit.cx;
+            const mullionSpacing = hit.w > 4.2 ? 1.55 : 1.15;
+            if (z < hit.maxZ - 1.25) {
+              const mDist = Math.abs(((Math.abs(relX) + mullionSpacing * 0.5) % mullionSpacing) - mullionSpacing * 0.5);
+              if (Math.abs(relX) > 0.25 || hit.w > 3.2) {
+                tracery *= clamp((mDist - 0.032) / 0.025, 0, 1);
+              }
+            }
+            const tDist = Math.abs(((z - hit.minZ) % 1.05) - 0.525);
+            tracery *= clamp((tDist - 0.014) / 0.018, 0.35, 1);
+            const ocuZ = hit.maxZ - 1.25;
+            const ocuR = Math.min(0.48, hit.w * 0.21);
+            const oDist = Math.hypot(relX, z - ocuZ);
+            if (Math.abs(oDist - ocuR) < 0.065) {
+              tracery *= clamp((Math.abs(oDist - ocuR) - 0.036) / 0.028, 0, 1);
+            }
+          }
+
+          const lead = thinLead * thickLead * tracery;
+          const ripple = 0.90 + 0.12 * Math.sin(u * 19.0 + Math.sin(z * 11.0) * 1.4) * Math.cos(z * 15.0);
+          const lum = clamp((best.lum * ripple) / 1.32, 0, 1);
+
+          data[idx]     = Math.round(lum * 255);
+          data[idx + 1] = Math.round(lead * 255);
+          data[idx + 2] = Math.round(best.tilt * 255);
+          data[idx + 3] = Math.round((hit.mask / 7) * 255);
+        }
+      }
+
+      // Smooth mipmapped texture for glass rendering, floor reflections & soft lead caustics
+      const smoothTex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+      smoothTex.generateMipmaps = true;
+      smoothTex.minFilter = THREE.LinearMipmapLinearFilter;
+      smoothTex.magFilter = THREE.LinearFilter;
+      smoothTex.wrapS = THREE.ClampToEdgeWrapping;
+      smoothTex.wrapT = THREE.ClampToEdgeWrapping;
+      smoothTex.needsUpdate = true;
+
+      // Exact nearest-neighbor mask texture so GPU floor light matches CPU lightAt() 100%
+      const maskTex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+      maskTex.generateMipmaps = false;
+      maskTex.minFilter = THREE.NearestFilter;
+      maskTex.magFilter = THREE.NearestFilter;
+      maskTex.wrapS = THREE.ClampToEdgeWrapping;
+      maskTex.wrapT = THREE.ClampToEdgeWrapping;
+      maskTex.needsUpdate = true;
+
+      return { smoothTex, maskTex };
+    }
+
+    function makeDummyTexture(clear) {
+      const arr = new Uint8Array([0, 0, 0, clear ? 255 : 0]);
+      const t = new THREE.DataTexture(arr, 1, 1, THREE.RGBAFormat);
+      t.minFilter = THREE.NearestFilter;
+      t.magFilter = THREE.NearestFilter;
+      t.needsUpdate = true;
+      return t;
+    }
+
+    function makeStoneCanvasTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#181a28';
+      ctx.fillRect(0, 0, 512, 512);
+      const rows = 8, cols = 4;
+      const rh = 512 / rows, cw = 512 / cols;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (cw * 0.5);
+        for (let col = -1; col <= cols; col++) {
+          const x = col * cw + off;
+          const y = r * rh;
+          const v = 22 + ((r * 37 + col * 19 + 40) % 18);
+          ctx.fillStyle = `rgb(${v}, ${v + 2}, ${v + 12})`;
+          ctx.fillRect(x + 3, y + 3, cw - 6, rh - 6);
+          ctx.strokeStyle = 'rgba(255,239,208,0.05)';
+          ctx.strokeRect(x + 4, y + 4, cw - 8, rh - 8);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2.5, 2.5);
+      return tex;
+    }
+
+    /* =========================================================================
+     * 6. TRUE 3D GOTHIC CATHEDRAL ENGINE (THREE.JS r128)
+     *    - Real-time 3D Perspective + Mouse Orbit Camera
+     *    - Exact lightAt() PBR Normal-Mapped 3D Marble Floor + Planar Reflections
+     *    - 3D Gothic Stone Nave, Vaulted Ribbed Arches, Colonnades & Tracery
+     *    - 3D Volumetric Stained-Glass God-Ray Beams
+     *    - 3D Sculpted Crystal Maiden Statue with 3D Shatter & Bounce Physics
+     * ========================================================================= */
+    const MAX_CANDLES = 6;
+    const MAX_KILNS = 4;
+
+    const SHARED_GLSL1 = `
+    uniform sampler2D uPanelMask0;
+    uniform sampler2D uPanelMask1;
+    uniform sampler2D uPanelTex0;
+    uniform sampler2D uPanelTex1;
+    uniform float uHasPanel1;
+    uniform float uPanel1Y;
+    uniform float uPanel1Clear;
+    uniform int uCandleCount;
+    uniform vec3 uCandles[${MAX_CANDLES}];
+    uniform vec3 uRoundel; // x, z, radius
+    uniform vec4 uSun; // tanAz, tanElOverCosAz, t, timeSec
+    uniform float uMoonlit;
+
+    int bitAnd3(int a, int b) {
+      float fa = float(a);
+      float fb = float(b);
+      int b0 = (mod(fa, 2.0) >= 0.5 && mod(fb, 2.0) >= 0.5) ? 1 : 0;
+      int b1 = (mod(floor(fa * 0.5), 2.0) >= 0.5 && mod(floor(fb * 0.5), 2.0) >= 0.5) ? 2 : 0;
+      int b2 = (fa >= 3.5 && fb >= 3.5) ? 4 : 0;
+      return b0 + b1 + b2;
+    }
+
+    int bitOr3(int a, int b) {
+      float fa = float(a);
+      float fb = float(b);
+      int b0 = (mod(fa, 2.0) >= 0.5 || mod(fb, 2.0) >= 0.5) ? 1 : 0;
+      int b1 = (mod(floor(fa * 0.5), 2.0) >= 0.5 || mod(floor(fb * 0.5), 2.0) >= 0.5) ? 2 : 0;
+      int b2 = (fa >= 3.5 || fb >= 3.5) ? 4 : 0;
+      return b0 + b1 + b2;
+    }
+
+    vec3 palette(int m) {
+      if (m == 1) return vec3(0.10, 0.28, 1.25);
+      if (m == 2) return vec3(0.05, 0.86, 0.32);
+      if (m == 3) return vec3(0.08, 0.90, 1.05);
+      if (m == 4) return vec3(1.18, 0.06, 0.16);
+      if (m == 5) return vec3(0.80, 0.16, 1.12);
+      if (m == 6) return vec3(1.28, 0.72, 0.08);
+      if (m == 7) return (uMoonlit > 0.5) ? vec3(0.92, 1.04, 1.26) : vec3(1.18, 1.03, 0.82);
+      return vec3(0.015, 0.018, 0.032);
+    }
+
+    vec3 sunTint(float t) {
+      if (uMoonlit > 0.5) {
+        vec3 rise = vec3(0.76, 0.90, 1.26);
+        vec3 zenith = vec3(0.88, 0.98, 1.32);
+        vec3 set = vec3(0.68, 0.74, 1.18);
+        if (t < 0.5) return mix(rise, zenith, smoothstep(0.0, 0.5, t));
+        return mix(zenith, set, smoothstep(0.5, 1.0, t));
+      }
+      vec3 dawn = vec3(1.18, 0.88, 0.74);
+      vec3 noon = vec3(1.05, 1.03, 0.99);
+      vec3 gold = vec3(1.25, 0.84, 0.50);
+      vec3 dusk = vec3(1.15, 0.48, 0.36);
+      if (t < 0.35) return mix(dawn, noon, smoothstep(0.0, 0.35, t));
+      if (t < 0.78) return mix(noon, gold, smoothstep(0.45, 0.78, t));
+      return mix(gold, dusk, smoothstep(0.78, 1.0, t));
+    }
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    float noise2(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 4; i++) {
+        v += a * noise2(p);
+        p = rot * p * 2.05;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    int sampleMask0(float u, float z) {
+      if (u < 0.0 || u > 16.0 || z < 0.0 || z > 6.0) return 0;
+      float a = texture2D(uPanelMask0, vec2(u / 16.0, z / 6.0)).a;
+      return int(floor(a * 7.0 + 0.5));
+    }
+
+    int sampleMask1(float u, float z) {
+      if (u < 0.0 || u > 16.0 || z < 0.0 || z > 6.0) return (uPanel1Clear > 0.5) ? 7 : 0;
+      float a = texture2D(uPanelMask1, vec2(u / 16.0, z / 6.0)).a;
+      return int(floor(a * 7.0 + 0.5));
+    }
+
+    int lightAtFloor(float x, float y) {
+      int mask = 7;
+      if (y > 0.0) {
+        float u0 = x + y * uSun.x;
+        float z0 = y * uSun.y;
+        mask = bitAnd3(mask, sampleMask0(u0, z0));
+      }
+      if (uHasPanel1 > 0.5 && y > uPanel1Y) {
+        float d1 = y - uPanel1Y;
+        float u1 = x + d1 * uSun.x;
+        float z1 = d1 * uSun.y;
+        mask = bitAnd3(mask, sampleMask1(u1, z1));
+      }
+      for (int i = 0; i < ${MAX_CANDLES}; i++) {
+        if (i >= uCandleCount) break;
+        vec2 d = vec2(x, y) - uCandles[i].xy;
+        if (dot(d, d) <= uCandles[i].z * uCandles[i].z) {
+          mask = bitOr3(mask, 7);
+        }
+      }
+      return mask;
+    }`;
+
+    const FLOOR_VS = `
+    varying vec2 vWorldXY;
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vWorldXY = vec2(wp.x + 8.0, wp.z);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`;
+
+    const FLOOR_FS = `
+    precision highp float;
+    varying vec2 vWorldXY;
+    varying vec3 vWorldPos;
+    ${SHARED_GLSL1}
+
+    uniform int uKilnCount;
+    uniform vec4 uKilns[${MAX_KILNS}];
+    uniform vec4 uGoal;
+    uniform vec4 uPlayer; // x, y, color, jumpHeight
+    uniform vec4 uFlags;  // boldMotifs, debug, winGlow, failDim
+
+    float floorHeight(vec2 xy) {
+      vec2 pRot = vec2(xy.x + xy.y, xy.x - xy.y) * 0.62;
+      vec2 tf = fract(pRot);
+      float bev = smoothstep(0.0, 0.055, min(tf.x, tf.y)) * smoothstep(0.0, 0.055, min(1.0 - tf.x, 1.0 - tf.y));
+      // Intricate Cosmati diamond & brass border inlay grooves
+      float innerBorder = abs(max(abs(tf.x - 0.5), abs(tf.y - 0.5)) - 0.36);
+      float inlay = smoothstep(0.015, 0.032, innerBorder);
+      float aisleRunner = smoothstep(0.02, 0.05, abs(abs(xy.x - 8.0) - 2.35));
+      float vein = fbm(xy * 2.4 + vec2(fbm(xy * 1.4) * 1.25));
+      float micro = noise2(xy * 18.0) * 0.06;
+      return bev * (0.72 + 0.18 * vein + micro) * (0.90 + 0.10 * inlay) * (0.92 + 0.08 * aisleRunner);
+    }
+
+    float motifPattern(vec2 p, int mask) {
+      if (mask == 0 || mask == 7) return 0.0;
+      float m = 0.0;
+      float fm = float(mask);
+      if (fm >= 3.5) {
+        vec2 q = p * 3.4;
+        m = max(m, smoothstep(0.11, 0.04, abs(fract(q.y + abs(fract(q.x) - 0.5) * 1.4) - 0.5)));
+      }
+      if (mod(floor(fm * 0.5), 2.0) >= 0.5) {
+        m = max(m, smoothstep(0.22, 0.13, length(fract(p * 3.0) - 0.5)));
+      }
+      if (mod(fm, 2.0) >= 0.5) {
+        vec2 q = p * 3.2;
+        m = max(m, smoothstep(0.10, 0.035, abs(fract(q.y + 0.22 * sin(q.x * 6.2831)) - 0.5)));
+      }
+      return m;
+    }
+
+    void main() {
+      vec2 xy = vWorldXY;
+      float X = xy.x;
+      float y = xy.y;
+      float sunT = uSun.z;
+      float time = uSun.w;
+      vec3 sTint = sunTint(sunT);
+      float dayLight = (1.0 - 0.35 * smoothstep(0.86, 1.0, sunT)) * uFlags.w;
+
+      // Analytical PBR normal map for bevelled inlaid cathedral marble flagstones
+      float eps = 0.02;
+      float fhC = floorHeight(xy);
+      float fhX = floorHeight(xy + vec2(eps, 0.0));
+      float fhY = floorHeight(xy + vec2(0.0, eps));
+      vec3 N = normalize(vec3((fhC - fhX) * 4.2, 1.0, (fhC - fhY) * 4.2));
+      vec3 V = normalize(cameraPosition - vWorldPos);
+
+      vec2 pRot = vec2(X + y, X - y) * 0.62;
+      float checker = mod(floor(pRot.x) + floor(pRot.y), 2.0);
+      float marble = fbm(xy * 2.6 + vec2(fbm(xy * 1.4) * 1.2));
+      float microGrain = noise2(xy * 22.0);
+      float tileVar = 0.85 + 0.26 * hash21(floor(pRot));
+      float roughness = clamp(0.16 + 0.22 * marble + 0.08 * microGrain - 0.06 * smoothstep(3.5, 0.0, abs(y - 4.2)), 0.10, 0.52);
+
+      // Richly coloured cathedral marble: verde-antico slate & warm burgundy-travertine (cooler silver-slate under moonlight)
+      vec3 tileA = (uMoonlit > 0.5) ? vec3(0.075, 0.102, 0.155) : vec3(0.092, 0.118, 0.116);
+      vec3 tileB = (uMoonlit > 0.5) ? vec3(0.115, 0.132, 0.195) : vec3(0.165, 0.128, 0.118);
+      vec3 veinTint = (uMoonlit > 0.5) ? vec3(0.24, 0.30, 0.42) : vec3(0.32, 0.27, 0.22);
+      vec3 darkMarble = mix(tileA, tileB, checker * 0.85);
+      vec3 veinCol = mix(darkMarble, veinTint, smoothstep(0.50, 0.82, marble) * 0.58);
+
+      // Warm central Cosmati travertine & gilded-brass nave runner inlays
+      float inRunner = smoothstep(2.42, 2.26, abs(X - 8.0));
+      vec3 travertine = (uMoonlit > 0.5) ? vec3(0.15, 0.17, 0.23) : vec3(0.22, 0.18, 0.145);
+      veinCol = mix(veinCol, mix(travertine, veinCol, 0.42), inRunner * 0.45);
+      float runnerLine = smoothstep(0.036, 0.010, abs(abs(X - 8.0) - 2.35)) + smoothstep(0.024, 0.008, abs(abs(X - 8.0) - 2.22));
+      vec3 brassCol = (uMoonlit > 0.5) ? vec3(0.34, 0.38, 0.46) : vec3(0.42, 0.31, 0.15);
+      vec3 stoneBase = veinCol * tileVar * (0.58 + 0.52 * fhC);
+      stoneBase = mix(stoneBase, brassCol, clamp(runnerLine, 0.0, 1.0) * 0.72);
+
+      // Subtle overhead cathedral fill light so unlit stone remains richly readable yet unmistakably distinct from lit pools
+      vec3 Lfill = normalize(vec3(0.0, 1.0, 0.25));
+      vec3 Hfill = normalize(Lfill + V);
+      float fillSpec = pow(max(dot(N, Hfill), 0.0), mix(36.0, 10.0, roughness)) * 0.14;
+      vec3 ambientFill = (uMoonlit > 0.5) ? vec3(0.75, 0.88, 1.15) : vec3(1.06, 0.96, 0.86);
+      stoneBase = stoneBase * ambientFill * (0.88 + 0.18 * dayLight) + ambientFill * fillSpec;
+
+      // Exact lightAt floor mask with slight distance-based penumbra softness
+      int mCenter = lightAtFloor(X, y);
+      float soft = 0.010 + 0.005 * y;
+      vec3 c0 = palette(mCenter);
+      vec3 c1 = palette(lightAtFloor(X + soft, y));
+      vec3 c2 = palette(lightAtFloor(X - soft, y));
+      vec3 c3 = palette(lightAtFloor(X, y + soft));
+      vec3 c4 = palette(lightAtFloor(X, y - soft));
+      vec3 lightCol = (c0 * 0.56 + (c1 + c2 + c3 + c4) * 0.11) * sTint * dayLight;
+
+      // Antique glass caustics & subtle lead shadows inside sunlit pools
+      float leadVis = 1.0;
+      if (mCenter != 0 && mCenter != 7 && y > 0.01) {
+        vec2 uz0 = vec2(X + y * uSun.x, y * uSun.y);
+        vec2 uv0 = clamp(vec2(uz0.x / 16.0, uz0.y / 6.0), 0.001, 0.999);
+        vec4 pt = texture2D(uPanelTex0, uv0, clamp(y * 0.42, 0.25, 3.0));
+        float caustic = 0.92 + 0.18 * sin(uz0.x * 7.2 + sin(uz0.y * 5.0)) * cos(uz0.y * 5.8);
+        leadVis = mix(0.76, 1.12, pt.g) * caustic;
+      }
+
+      vec3 col;
+      if (mCenter == 0 && (lightCol.r + lightCol.g + lightCol.b) < 0.09) {
+        col = stoneBase;
+      } else {
+        vec3 Lsun = normalize(vec3(-uSun.x * 0.5, 0.78, -0.55));
+        float ndl = 0.70 + 0.40 * max(dot(N, Lsun), 0.0);
+        col = stoneBase * 0.52 + lightCol * leadVis * ndl * (0.86 + 0.26 * fhC);
+      }
+
+      // True Analytical Ray-Traced Floor Reflections (North Wall Windows, Rose Window, Hanging Screens & Girl)
+      vec3 R = reflect(-V, N);
+      float fresnel = 0.16 + 0.66 * pow(1.0 - max(dot(N, V), 0.0), 3.2);
+      vec3 tracedRefl = vec3(0.0);
+
+      if (R.z < -0.002) {
+        // 1. Intersect reflected ray with North Wall plane (z = 0)
+        float tWall = -vWorldPos.z / R.z;
+        if (tWall > 0.0 && tWall < 28.0) {
+          float hitU = vWorldPos.x + R.x * tWall + 8.0;
+          float hitZ = vWorldPos.y + R.y * tWall;
+          if (hitU >= 0.0 && hitU <= 16.0 && hitZ >= 0.0 && hitZ <= 6.0) {
+            float blurLod = clamp(0.8 + tWall * 0.22 + roughness * 3.8, 0.7, 4.8);
+            vec4 rSamp = texture2D(uPanelTex0, vec2(hitU / 16.0, hitZ / 6.0), blurLod);
+            int rMask = int(floor(rSamp.a * 7.0 + 0.5));
+            if (rMask > 0) {
+              tracedRefl = palette(rMask) * sTint * rSamp.g * (0.72 + 0.65 * rSamp.r) * dayLight;
+            } else {
+              tracedRefl = vec3(0.028, 0.032, 0.055) * smoothstep(6.0, 0.0, hitZ);
+            }
+            // Reflected glowing Rose Window
+            float rRose = length(vec2(hitU - uRoundel.x, hitZ - uRoundel.y));
+            if (rRose < uRoundel.z + 0.14 && uFlags.z > 0.02) {
+              tracedRefl += palette(int(floor(uGoal.w + 0.5))) * uFlags.z * smoothstep(uRoundel.z + 0.14, 0.12, rRose) * 1.4;
+            }
+          }
+        }
+        // 2. Intersect reflected ray with Hanging Glass Screen plane (z = uPanel1Y)
+        if (uHasPanel1 > 0.5 && vWorldPos.z > uPanel1Y) {
+          float tScr = (uPanel1Y - vWorldPos.z) / R.z;
+          if (tScr > 0.0 && tScr < 22.0) {
+            float sU = vWorldPos.x + R.x * tScr + 8.0;
+            float sZ = vWorldPos.y + R.y * tScr;
+            if (sU >= 0.0 && sU <= 16.0 && sZ >= 0.0 && sZ <= 6.0) {
+              vec4 sSamp = texture2D(uPanelTex1, vec2(sU / 16.0, sZ / 6.0), clamp(0.6 + tScr * 0.2 + roughness * 3.0, 0.5, 4.2));
+              int sMask = int(floor(sSamp.a * 7.0 + 0.5));
+              if (sMask > 0 && sMask < 7) {
+                vec3 sc = palette(sMask) * sTint * (0.65 + 0.55 * sSamp.r) * dayLight;
+                tracedRefl = mix(tracedRefl * sc, sc, 0.62 * sSamp.g);
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Ray-traced specular reflection of the protagonist right beneath her feet
+      vec3 pCenter = vec3(uPlayer.x - 8.0, 0.55 + uPlayer.w, uPlayer.y);
+      vec3 toP = pCenter - vWorldPos;
+      float tP = dot(toP, R);
+      if (tP > 0.0 && tP < 4.5) {
+        vec3 closest = vWorldPos + R * tP;
+        float distP = length((closest - pCenter) * vec3(2.2, 0.85, 2.2));
+        if (distP < 0.65) {
+          float pRefl = smoothstep(0.65, 0.08, distP) * smoothstep(4.5, 0.2, tP);
+          tracedRefl += palette(int(uPlayer.z)) * pRefl * 0.72;
+        }
+      }
+
+      col += tracedRefl * fresnel * (0.34 + 0.32 * (1.0 - roughness));
+
+      // Colour-blind motifs on lit floor
+      float motif = motifPattern(xy, mCenter);
+      col += lightCol * motif * ((uFlags.x > 0.5) ? 0.46 : 0.12);
+
+      // Long translucent refracted jewel-coloured shadow cast by the 3D statue away from the sun
+      vec2 shadowDir = normalize(vec2(-uSun.x, max(0.32, uSun.y * 0.72)));
+      vec2 rel = xy - uPlayer.xy;
+      float along = dot(rel, shadowDir);
+      float perp = length(rel - shadowDir * along);
+      float jumpFade = clamp(1.0 - uPlayer.w * 0.42, 0.25, 1.0);
+      if (along > 0.0 && along < 1.9) {
+        float sw = mix(0.24, 0.04, along / 1.9);
+        float sh = smoothstep(sw, sw * 0.22, perp) * (1.0 - along / 1.9) * jumpFade;
+        vec3 pShadowCol = palette(int(floor(uPlayer.z + 0.5)));
+        col = mix(col, col * 0.48 + pShadowCol * 0.52, sh * 0.62);
+      }
+
+      // Sanctuary step ambient occlusion near north wall & side walls
+      float edgeAO = smoothstep(0.0, 0.55, y) * smoothstep(0.0, 0.55, X) * smoothstep(16.0, 15.45, X);
+      col *= (0.78 + 0.22 * edgeAO);
+
+      // Warm nave sconce pools grazing the east & west colonnade edges
+      vec3 sconceTint = (uMoonlit > 0.5) ? vec3(0.45, 0.62, 0.95) : vec3(0.85, 0.62, 0.34);
+      for (int si = 0; si < 3; si++) {
+        float sz = 1.65 + float(si) * 2.9;
+        float dL = length(vec2(X - 0.35, y - sz));
+        float dR = length(vec2(X - 15.65, y - sz));
+        col += sconceTint * (0.14 / (1.0 + dL * dL * 0.55) + 0.14 / (1.0 + dR * dR * 0.55));
+      }
+
+      // Candles: warm flickering specular pools & brass sanctuary halo
+      for (int i = 0; i < ${MAX_CANDLES}; i++) {
+        if (i >= uCandleCount) break;
+        vec2 cPos = uCandles[i].xy;
+        float cR = uCandles[i].z;
+        float d = length(xy - cPos);
+        float flk = 0.92 + 0.08 * sin(time * 9.8 + float(i) * 2.7);
+        vec3 Lc = normalize(vec3(cPos.x - X, 0.55, cPos.y - y));
+        vec3 Hc = normalize(Lc + V);
+        float spec = pow(max(dot(N, Hc), 0.0), mix(48.0, 12.0, roughness));
+        float atten = 1.0 / (1.0 + d * d * 1.45);
+        col += vec3(1.15, 0.86, 0.48) * (0.24 * atten + 0.45 * spec * atten) * flk;
+        float ring = smoothstep(0.036, 0.008, abs(d - cR));
+        col = mix(col, vec3(0.95, 0.80, 0.48), ring * 0.62);
+      }
+
+      // Kilns: engraved floor medallions pulsing with their re-firing colour
+      for (int i = 0; i < ${MAX_KILNS}; i++) {
+        if (i >= uKilnCount) break;
+        vec2 kPos = uKilns[i].xy;
+        float kR = uKilns[i].z;
+        float d = length(xy - kPos);
+        vec3 kc = palette(int(floor(uKilns[i].w + 0.5)));
+        float pulse = 0.82 + 0.18 * sin(time * 3.8 + float(i) * 1.9);
+        if (d < kR * 1.6) {
+          col += kc * smoothstep(kR * 1.6, 0.0, d) * 0.45 * pulse;
+        }
+        if (d <= kR) {
+          float rimRing = smoothstep(0.065, 0.015, abs(d - kR * 0.86));
+          col = mix(col, kc * (1.25 * pulse), smoothstep(kR * 0.78, 0.0, d) * 0.78);
+          col = mix(col, vec3(0.86, 0.68, 0.34), rimRing * 0.85);
+        }
+      }
+
+      // Goal floor medallion (star & glowing ring in the goal colour)
+      float gd = length(xy - uGoal.xy);
+      vec3 gCol = palette(int(floor(uGoal.w + 0.5)));
+      if (gd < uGoal.z * 1.65) {
+        float gPulse = 0.85 + 0.15 * sin(time * 3.0);
+        col += gCol * smoothstep(uGoal.z * 1.65, 0.0, gd) * (0.36 + 0.55 * uFlags.z) * gPulse;
+        float gRing = smoothstep(0.055, 0.012, abs(gd - uGoal.z));
+        float gInner = smoothstep(0.032, 0.008, abs(gd - uGoal.z * 0.62));
+        col = mix(col, gCol * 1.45, max(gRing, gInner * 0.65));
+      }
+
+      // Debug overlay: exact lightAt mask boundaries + 0.3 room edge margin
+      if (uFlags.y > 0.5) {
+        int mx = lightAtFloor(X + 0.035, y);
+        int my = lightAtFloor(X, y + 0.035);
+        if (mx != mCenter || my != mCenter) {
+          col = mix(col, vec3(1.0), 0.9);
+        }
+        if (abs(X - 0.3) < 0.025 || abs(X - 15.7) < 0.025 || abs(y - 0.3) < 0.025 || abs(y - 8.7) < 0.025) {
+          col = vec3(1.0, 0.25, 0.25);
+        }
+      }
+
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+
+    const STONE_ARCH_VS = `
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNormal;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vWorldNormal = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`;
+
+    const STONE_ARCH_FS = `
+    precision highp float;
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNormal;
+    ${SHARED_GLSL1}
+
+    uniform vec3 uBaseTint;
+    uniform float uMatType; // 1=travertine column, 2=sandstone wall, 3=starry lapis vault, 4=carved limestone rib, 5=verde porphyry base
+    uniform vec4 uFlags;    // boldMotifs, debug, winGlow, failDim
+
+    void main() {
+      vec3 N = normalize(vWorldNormal);
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      float sunT = uSun.z;
+      float time = uSun.w;
+      vec3 sTint = sunTint(sunT);
+      float dayLight = (1.0 - 0.32 * smoothstep(0.86, 1.0, sunT)) * uFlags.w;
+
+      // Triplanar procedural stone grain
+      vec2 uvA = vWorldPos.xy * 1.15;
+      vec2 uvB = vWorldPos.zy * 1.15;
+      vec2 uvC = vWorldPos.xz * 1.15;
+      vec3 blend = abs(N);
+      blend = blend / max(blend.x + blend.y + blend.z, 0.001);
+      float grain = fbm(uvA) * blend.z + fbm(uvB) * blend.x + fbm(uvC) * blend.y;
+      float fineGrain = noise2(uvA * 6.0) * blend.z + noise2(uvB * 6.0) * blend.x + noise2(uvC * 6.0) * blend.y;
+
+      vec3 albedo = uBaseTint;
+      float specPow = 20.0;
+      float specStr = 0.16;
+      vec3 emissiveStars = vec3(0.0);
+
+      if (uMatType < 1.5) {
+        // 1: Fluted Warm Bath Travertine / Limestone Columns
+        float ang = atan(N.z, N.x);
+        float flute = 0.86 + 0.14 * cos(ang * 14.0);
+        float vein = fbm(vec2(vWorldPos.y * 1.6, ang * 1.4));
+        float drumBand = smoothstep(0.0, 0.05, abs(fract(vWorldPos.y * 0.85) - 0.5));
+        vec3 warmCream = mix(uBaseTint, uBaseTint * vec3(1.18, 1.10, 0.96), smoothstep(0.45, 0.8, vein));
+        albedo = warmCream * flute * (0.84 + 0.16 * drumBand) * (0.82 + 0.24 * grain);
+        specPow = 30.0;
+        specStr = 0.24;
+      } else if (uMatType < 2.5) {
+        // 2: Warm Rose-Ochre & Cream Gothic Sandstone Side Walls
+        vec2 blk = (blend.x > 0.5 ? vWorldPos.zy : vWorldPos.xy) * vec2(0.82, 1.32);
+        blk.x += mod(floor(blk.y), 2.0) * 0.5;
+        vec2 bf = fract(blk);
+        float mortar = smoothstep(0.0, 0.055, min(bf.x, bf.y)) * smoothstep(0.0, 0.055, min(1.0 - bf.x, 1.0 - bf.y));
+        float bid = hash21(floor(blk));
+        vec3 warmVar = mix(vec3(0.88, 0.84, 0.86), vec3(1.16, 1.03, 0.92), bid);
+        // Carved stone dado band near lower wall
+        float dado = smoothstep(0.07, 0.02, abs(vWorldPos.y - 1.35));
+        albedo = uBaseTint * warmVar * (0.78 + 0.30 * grain) * (0.68 + 0.32 * mortar);
+        albedo = mix(albedo, uBaseTint * 1.32, dado * 0.65);
+        specPow = 18.0;
+        specStr = 0.14;
+      } else if (uMatType < 3.5) {
+        // 3: Medieval Sainte-Chapelle Lapis Lazuli Star-Painted Vault Ceiling
+        float plaster = fbm(vWorldPos.xz * 1.4);
+        vec3 lapis = mix(uBaseTint * 0.82, uBaseTint * vec3(1.22, 1.24, 1.35), plaster);
+        albedo = lapis * (0.85 + 0.18 * fineGrain);
+        // Painted gold-leaf stars shimmering across the ultramarine vault
+        vec2 sGrid = vWorldPos.xz * 1.55;
+        vec2 sId = floor(sGrid);
+        vec2 sUv = fract(sGrid) - 0.5;
+        vec2 sOff = (vec2(hash21(sId + 3.1), hash21(sId + 17.7)) - 0.5) * 0.55;
+        vec2 dS = sUv - sOff;
+        float distS = length(dS);
+        float crossStar = exp(-abs(dS.x) * 34.0) * exp(-abs(dS.y) * 9.0) + exp(-abs(dS.y) * 34.0) * exp(-abs(dS.x) * 9.0);
+        float coreStar = smoothstep(0.085, 0.015, distS);
+        float hasStar = step(0.42, hash21(sId + 9.4));
+        float twinkle = 0.82 + 0.28 * sin(time * 2.2 + hash21(sId) * 20.0);
+        vec3 starCol = (uMoonlit > 0.5) ? vec3(0.92, 0.97, 1.28) : vec3(1.22, 0.94, 0.42);
+        emissiveStars = starCol * hasStar * (coreStar * 0.95 + crossStar * 0.55) * twinkle * (uMoonlit > 0.5 ? 1.35 : 0.92);
+        specPow = 24.0;
+        specStr = 0.18;
+      } else if (uMatType < 4.5) {
+        // 4: Bright Carved Cream-Limestone Vault Ribs, Arches & Cornices
+        float vein = fbm(vWorldPos.xz * 2.2 + vWorldPos.y * 1.5);
+        albedo = uBaseTint * (0.86 + 0.24 * vein + 0.08 * fineGrain);
+        specPow = 28.0;
+        specStr = 0.22;
+      } else {
+        // 5: Polished Verde-Antico Porphyry Plinths & Stone Skirting
+        float mVein = smoothstep(0.48, 0.82, fbm(vWorldPos.xz * 3.2 + vWorldPos.y * 2.1));
+        albedo = mix(uBaseTint, uBaseTint * 1.65 + vec3(0.08, 0.10, 0.08), mVein * 0.55);
+        specPow = 48.0;
+        specStr = 0.34;
+      }
+
+      // Cool lunar shift when in the Moonlight level
+      vec3 envShift = (uMoonlit > 0.5) ? vec3(0.74, 0.86, 1.18) : vec3(1.06, 0.99, 0.92);
+      albedo *= envShift;
+
+      // Hemisphere cathedral illumination (warm clerestory/floor fill so architecture is never pitch dark)
+      vec3 skyAmb = (uMoonlit > 0.5) ? vec3(0.28, 0.38, 0.62) : vec3(0.46, 0.42, 0.48);
+      vec3 gndAmb = (uMoonlit > 0.5) ? vec3(0.16, 0.20, 0.32) : vec3(0.38, 0.30, 0.22);
+      vec3 hemi = mix(gndAmb, skyAmb, 0.5 + 0.5 * N.y);
+      vec3 col = albedo * hemi * (0.95 + 0.25 * dayLight) + emissiveStars;
+
+      // Analytical directional skylight specular + diffuse from the nave windows
+      vec3 Lkey = normalize(vec3(-uSun.x * 0.6, max(0.45, uSun.y * 0.85), -0.9));
+      float keyDiff = max(dot(N, Lkey), 0.0);
+      vec3 Hkey = normalize(Lkey + V);
+      float keySpec = pow(max(dot(N, Hkey), 0.0), specPow) * specStr;
+      col += (albedo * 0.34 * keyDiff + vec3(keySpec)) * sTint * dayLight;
+
+      // Analytical ray-traced stained-glass sunlight / moonlight projected onto piers, vaults & side walls
+      float x = vWorldPos.x + 8.0;
+      float y = vWorldPos.z;
+      float h = vWorldPos.y;
+      if (y > 0.02) {
+        float u0 = x + y * uSun.x;
+        float z0 = h + y * uSun.y;
+        int m = sampleMask0(u0, z0);
+        if (uHasPanel1 > 0.5 && y > uPanel1Y) {
+          float d1 = y - uPanel1Y;
+          float u1 = x + d1 * uSun.x;
+          float z1 = h + d1 * uSun.y;
+          m = bitAnd3(m, sampleMask1(u1, z1));
+        }
+        if (m > 0) {
+          vec3 Lsun = normalize(vec3(-uSun.x, max(0.35, uSun.y), -1.0));
+          float ndl = 0.35 + 0.65 * max(dot(N, Lsun), 0.0);
+          col += palette(m) * sTint * dayLight * ndl * (0.44 + 0.24 * uFlags.z);
+        }
+      }
+
+      // Coloured indirect bounce light rising from the sunlit marble floor
+      float fx = clamp(x, 0.2, 15.8);
+      float fy = clamp(y, 0.2, 8.8);
+      int fm = lightAtFloor(fx, fy);
+      if (fm > 0) {
+        float bounceAtten = smoothstep(7.4, 0.0, h) * (0.30 + 0.70 * max(-N.y, 0.0));
+        col += palette(fm) * sTint * dayLight * bounceAtten * 0.22;
+      }
+
+      // Warm wrought-iron wall sconce lighting along both side colonnades
+      vec3 sconceCol = (uMoonlit > 0.5) ? vec3(0.42, 0.52, 0.78) : vec3(0.95, 0.66, 0.34);
+      for (int si = 0; si < 3; si++) {
+        float sz = 1.65 + float(si) * 2.9;
+        float flkS = 0.94 + 0.06 * sin(time * 8.1 + float(si) * 1.9);
+        vec3 pL = vec3(-7.65, 3.25, sz) - vWorldPos;
+        vec3 pR = vec3( 7.65, 3.25, sz) - vWorldPos;
+        float dL2 = dot(pL, pL) + 1.25;
+        float dR2 = dot(pR, pR) + 1.25;
+        float nL = 0.35 + 0.65 * max(dot(N, normalize(pL)), 0.0);
+        float nR = 0.35 + 0.65 * max(dot(N, normalize(pR)), 0.0);
+        col += albedo * sconceCol * (2.6 * nL / dL2 + 2.6 * nR / dR2) * flkS;
+      }
+
+      // Warm flickering floor candle bounce on nearby stone masonry
+      for (int i = 0; i < ${MAX_CANDLES}; i++) {
+        if (i >= uCandleCount) break;
+        float flk = 0.92 + 0.08 * sin(time * 9.5 + float(i) * 2.7);
+        vec3 cPos = vec3(uCandles[i].x - 8.0, 0.50, uCandles[i].y);
+        vec3 toC = cPos - vWorldPos;
+        float d2 = dot(toC, toC) + 0.85;
+        float ndl = 0.35 + 0.65 * max(dot(N, normalize(toC)), 0.0);
+        col += vec3(0.42, 0.28, 0.14) * (1.5 / (d2 * sqrt(d2))) * ndl * flk;
+      }
+
+      // Soft rim-light separation along carved stone edges
+      float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+      col += ((uMoonlit > 0.5) ? vec3(0.14, 0.20, 0.34) : vec3(0.16, 0.14, 0.12)) * rim * dayLight;
+
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+
+    const NORTH_WALL_VS = `
+    varying vec2 vWallUZ;
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vWallUZ = vec2(wp.x + 8.0, wp.y);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`;
+
+    const NORTH_WALL_FS = `
+    precision highp float;
+    varying vec2 vWallUZ;
+    varying vec3 vWorldPos;
+    ${SHARED_GLSL1}
+
+    uniform vec4 uGoal;
+    uniform vec4 uFlags; // bold, debug, winGlow, failDim
+
+    void main() {
+      float u = vWallUZ.x;
+      float z = vWallUZ.y;
+      float sunT = uSun.z;
+      float time = uSun.w;
+      vec3 sTint = sunTint(sunT);
+      float dayLight = (1.0 - 0.35 * smoothstep(0.86, 1.0, sunT)) * uFlags.w;
+
+      // Carved Gothic ashlar limestone facade (warm honey-sandstone in day, cool silver-stone under moonlight)
+      vec2 blk = vec2(u * 0.92, z * 1.45);
+      blk.x += mod(floor(blk.y), 2.0) * 0.5;
+      vec2 bf = fract(blk);
+      float mortar = smoothstep(0.0, 0.06, min(bf.x, bf.y)) * smoothstep(0.0, 0.06, min(1.0 - bf.x, 1.0 - bf.y));
+      float stoneTex = fbm(vec2(u, z) * 2.6);
+      float bid = hash21(floor(blk));
+      float blockVar = 0.82 + 0.28 * bid;
+      vec3 wallHue = (uMoonlit > 0.5)
+        ? mix(vec3(0.11, 0.14, 0.23), vec3(0.17, 0.21, 0.32), bid)
+        : mix(vec3(0.19, 0.165, 0.145), vec3(0.26, 0.22, 0.185), bid);
+      // Decorative carved limestone string-course band beneath the windows
+      float stringCourse = smoothstep(0.08, 0.02, abs(z - 0.92));
+      vec3 stone = wallHue * (0.72 + 0.28 * mortar) * blockVar * (0.78 + 0.32 * stoneTex);
+      stone = mix(stone, wallHue * 1.32, stringCourse * 0.55);
+      stone *= (0.72 + 0.28 * smoothstep(0.0, 0.6, z)) * (0.85 + 0.22 * dayLight);
+
+      // Warm candle bounce on lower north wall
+      for (int i = 0; i < ${MAX_CANDLES}; i++) {
+        if (i >= uCandleCount) break;
+        float flk = 0.92 + 0.08 * sin(time * 9.5 + float(i) * 2.7);
+        vec3 lVec = vec3(uCandles[i].x - u, 0.45 - z, uCandles[i].y);
+        float d2 = dot(lVec, lVec) + 0.9;
+        stone += vec3(0.36, 0.25, 0.13) * (1.5 / (d2 * sqrt(d2))) * flk;
+      }
+
+      vec3 col = stone;
+
+      // Stained glass windows on the north wall
+      if (u >= 0.0 && u <= 16.0 && z >= 0.0 && z <= 6.0) {
+        vec2 uv = vec2(u / 16.0, z / 6.0);
+        int m = sampleMask0(u, z);
+        if (m > 0) {
+          vec4 pt = texture2D(uPanelTex0, uv);
+          float shardLum = 0.68 + 0.72 * pt.r;
+          float lead = pt.g;
+          float tilt = pt.b;
+          // Signature rippling shard glint as the sun turns
+          float glint = pow(max(0.0, 1.0 - abs(fract(tilt + sunT * 1.65) - 0.5) * 4.5), 3.0);
+          vec3 glassCol = palette(m) * sTint * dayLight * (1.0 + uFlags.z * 0.65);
+          vec3 litPane = glassCol * (shardLum * 1.15 + glint * 0.95);
+          col = mix(vec3(0.015, 0.016, 0.025), litPane, lead);
+        }
+      }
+      // Empty (or ignited) Rose Window Roundel separated cleanly from adjacent windows
+      vec2 rRel = vec2(u - uRoundel.x, z - uRoundel.y);
+      float rd = length(rRel);
+      float rr = uRoundel.z;
+      if (rd < rr + 0.06) {
+        float ang = atan(rRel.y, rRel.x);
+        float spokes = smoothstep(0.05, 0.12, abs(sin(ang * 4.0)) * rd);
+        float innerRing = smoothstep(0.025, 0.06, abs(rd - rr * 0.48));
+        float tracery = spokes * innerRing * smoothstep(rr + 0.03, rr - 0.04, rd);
+        vec3 gc = palette(int(floor(uGoal.w + 0.5)));
+        if (uFlags.z > 0.02) {
+          float bloom = (0.85 + 0.35 * sin(time * 3.0 + ang * 2.0)) * uFlags.z;
+          col = mix(vec3(0.02, 0.022, 0.036), gc * (1.45 + bloom * 0.9), tracery);
+        } else {
+          // Dark unlit hollow roundel with subtle stone tracery rim
+          col = mix(vec3(0.04, 0.044, 0.072), vec3(0.010, 0.012, 0.022), tracery);
+        }
+      }
+
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+
+    const HANGING_SCREEN_VS = `
+    varying vec2 vWallUZ;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWallUZ = vec2(wp.x + 8.0, wp.y);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`;
+
+    const HANGING_SCREEN_FS = `
+    precision highp float;
+    varying vec2 vWallUZ;
+    uniform sampler2D uPanelTex;
+    uniform vec3 uColor;
+    uniform float uSunT;
+    uniform float uDayLight;
+
+    void main() {
+      vec2 uv = clamp(vec2(vWallUZ.x / 16.0, vWallUZ.y / 6.0), 0.001, 0.999);
+      vec4 pt = texture2D(uPanelTex, uv);
+      float shardLum = 0.70 + 0.65 * pt.r;
+      float lead = pt.g;
+      float tilt = pt.b;
+      float glint = pow(max(0.0, 1.0 - abs(fract(tilt - uSunT * 1.8) - 0.5) * 4.2), 3.0);
+      vec3 paneCol = uColor * (shardLum + glint * 0.85) * uDayLight;
+      vec3 col = mix(vec3(0.02, 0.022, 0.035), paneCol, lead);
+      float alpha = mix(0.92, 0.56 + glint * 0.22, lead);
+      gl_FragColor = vec4(col, alpha);
+    }`;
+
+    const BEAM_VS = `
+    attribute float aAlong;
+    varying float vAlong;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    void main() {
+      vAlong = aAlong;
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vNormal = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`;
+
+    const BEAM_FS = `
+    precision highp float;
+    varying float vAlong;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    uniform vec3 uColor;
+    uniform float uTime;
+    uniform float uOpacity;
+
+    void main() {
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      float edgeFade = pow(abs(dot(normalize(vNormal), V)), 0.72);
+      float lengthFade = smoothstep(0.0, 0.14, vAlong) * (1.0 - 0.55 * vAlong);
+      float dust = 0.78 + 0.22 * sin(vWorldPos.x * 2.3 + uTime * 0.45) * cos(vWorldPos.y * 2.8 - uTime * 0.35 + vWorldPos.z * 1.7);
+      float alpha = uOpacity * edgeFade * lengthFade * dust;
+      gl_FragColor = vec4(uColor * (0.95 + 0.35 * dust), alpha);
+    }`;
+
+    const PARTICLE_3D_VS = `
+    attribute vec3 aCol;
+    attribute float aSize;
+    attribute float aAlpha;
+    varying vec3 vCol;
+    varying float vAlpha;
+    uniform float uPixelRatio;
+    void main() {
+      vCol = aCol;
+      vAlpha = aAlpha;
+      vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = aSize * uPixelRatio * (115.0 / max(1.0, -mvPos.z));
+      gl_Position = projectionMatrix * mvPos;
+    }`;
+
+    const PARTICLE_3D_FS = `
+    precision highp float;
+    varying vec3 vCol;
+    varying float vAlpha;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      if (d > 0.5) discard;
+      float soft = smoothstep(0.5, 0.06, d);
+      gl_FragColor = vec4(vCol, vAlpha * soft * soft);
+    }`;
+
+    /* ---- Articulated Human Girl Protagonist with 3D Crystal-Shard Shatter Burst ---- */
+    class CrystalStatue3D {
+      constructor() {
+        this.root = new THREE.Group();
+        this.bodyGroup = new THREE.Group();
+        this.shardGroup = new THREE.Group();
+        this.shardGroup.visible = false;
+        this.root.add(this.bodyGroup, this.shardGroup);
+
+        this.pieces = [];
+        this.mode = 'normal'; // 'normal' | 'fail'
+
+        // Smooth human porcelain skin, warm chestnut hair, silk dress tinted by her light colour
+        this.skinMat = new THREE.MeshStandardMaterial({
+          color: 0xf4ded0,
+          emissive: 0x3a241c,
+          emissiveIntensity: 0.26,
+          roughness: 0.44,
+          metalness: 0.04,
+        });
+        this.hairMat = new THREE.MeshStandardMaterial({
+          color: 0x3b2318,
+          emissive: 0x160c08,
+          emissiveIntensity: 0.22,
+          roughness: 0.52,
+          metalness: 0.08,
+        });
+        this.eyeMat = new THREE.MeshStandardMaterial({
+          color: 0x12101a,
+          roughness: 0.12,
+          metalness: 0.2,
+        });
+        this.catchlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        this.blushMat = new THREE.MeshStandardMaterial({
+          color: 0xe69a94,
+          roughness: 0.7,
+          transparent: true,
+          opacity: 0.55,
+        });
+        this.creamMat = new THREE.MeshStandardMaterial({
+          color: 0xf7efe4,
+          emissive: 0x2c2620,
+          emissiveIntensity: 0.24,
+          roughness: 0.55,
+          metalness: 0.05,
+        });
+        this.shoeMat = new THREE.MeshStandardMaterial({
+          color: 0x241d26,
+          roughness: 0.5,
+          metalness: 0.15,
+        });
+        this.dressMat = new THREE.MeshStandardMaterial({
+          color: 0xd4142a,
+          emissive: 0xd4142a,
+          emissiveIntensity: 0.58,
+          roughness: 0.30,
+          metalness: 0.14,
+          transparent: true,
+          opacity: 0.96,
+        });
+        this.trimMat = new THREE.MeshStandardMaterial({
+          color: 0xffd782,
+          emissive: 0xffb01f,
+          emissiveIntensity: 0.72,
+          roughness: 0.24,
+          metalness: 0.72,
+        });
+        this.shardMat = new THREE.MeshStandardMaterial({
+          color: 0xd4142a,
+          emissive: 0xd4142a,
+          emissiveIntensity: 0.9,
+          roughness: 0.14,
+          metalness: 0.28,
+          flatShading: true,
+          transparent: true,
+          opacity: 0.92,
+        });
+
+        this.light = new THREE.PointLight(0xd4142a, 1.8, 5.8, 1.8);
+        this.light.position.set(0, 0.78, 0.12);
+        this.root.add(this.light);
+
+        // 1. Articulated Legs & Little Shoes (peeking smoothly under her hem as she walks)
+        const makeLeg = (xOff) => {
+          const piv = new THREE.Group();
+          piv.position.set(xOff, 0.36, 0);
+          const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.30, 12), this.creamMat);
+          calf.position.y = -0.15;
+          const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), this.shoeMat);
+          shoe.scale.set(0.85, 0.58, 1.45);
+          shoe.position.set(0, -0.32, 0.024);
+          piv.add(calf, shoe);
+          return piv;
+        };
+        this.leftLeg = makeLeg(-0.058);
+        this.rightLeg = makeLeg(0.058);
+        this.bodyGroup.add(this.leftLeg, this.rightLeg);
+
+        // 2. Smooth Sculpted Flowing Gown (LatheGeometry silhouette — natural cloth, not blocky glass)
+        const skirtPts = [
+          new THREE.Vector2(0.24, 0.07),
+          new THREE.Vector2(0.22, 0.18),
+          new THREE.Vector2(0.175, 0.32),
+          new THREE.Vector2(0.125, 0.46),
+          new THREE.Vector2(0.088, 0.56),
+          new THREE.Vector2(0.118, 0.67),
+          new THREE.Vector2(0.124, 0.77),
+          new THREE.Vector2(0.078, 0.81),
+        ];
+        this.dressMesh = new THREE.Mesh(new THREE.LatheGeometry(skirtPts, 24), this.dressMat);
+        this.bodyGroup.add(this.dressMesh);
+
+        // Soft cream petticoat hem, lace collar yoke, cinched gold waist ribbon & back bow
+        const petticoat = new THREE.Mesh(new THREE.TorusGeometry(0.232, 0.015, 10, 24), this.creamMat);
+        petticoat.rotation.x = Math.PI / 2;
+        petticoat.position.y = 0.075;
+        const hemTrim = new THREE.Mesh(new THREE.TorusGeometry(0.236, 0.010, 8, 24), this.trimMat);
+        hemTrim.rotation.x = Math.PI / 2;
+        hemTrim.position.y = 0.105;
+        const waistBelt = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.014, 10, 20), this.trimMat);
+        waistBelt.rotation.x = Math.PI / 2;
+        waistBelt.position.y = 0.56;
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.122, 0.075, 18), this.creamMat);
+        collar.position.y = 0.785;
+        const bowL = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), this.trimMat);
+        bowL.scale.set(1.2, 0.75, 0.5); bowL.position.set(-0.032, 0.55, -0.105);
+        const bowR = bowL.clone(); bowR.position.x = 0.032;
+        this.bodyGroup.add(petticoat, hemTrim, waistBelt, collar, bowL, bowR);
+
+        // 3. Articulated Human Arms, Puffed Sleeves & Delicate Hands
+        const makeArm = (side) => {
+          const piv = new THREE.Group();
+          piv.position.set(side * 0.128, 0.775, 0);
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), this.dressMat);
+          puff.scale.set(0.95, 1.15, 0.95);
+          puff.position.set(side * 0.015, -0.025, 0);
+          const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.16, 12), this.skinMat);
+          upper.position.set(side * 0.022, -0.12, 0.01);
+          upper.rotation.z = side * 0.12;
+          const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.019, 0.15, 12), this.skinMat);
+          fore.position.set(side * 0.030, -0.24, 0.042);
+          fore.rotation.x = -0.32;
+          const hand = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 10), this.skinMat);
+          hand.scale.set(0.85, 1.0, 1.2);
+          hand.position.set(side * 0.030, -0.315, 0.068);
+          piv.add(puff, upper, fore, hand);
+          return piv;
+        };
+        this.leftArm = makeArm(-1);
+        this.rightArm = makeArm(1);
+        this.bodyGroup.add(this.leftArm, this.rightArm);
+
+        // 4. Slender Neck, Smooth Human Head, Expressive Face & Flowing Sculpted Hair
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.085, 14), this.skinMat);
+        neck.position.y = 0.845;
+        this.bodyGroup.add(neck);
+
+        this.headGroup = new THREE.Group();
+        this.headGroup.position.set(0, 0.96, 0.005);
+        this.bodyGroup.add(this.headGroup);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.114, 22, 18), this.skinMat);
+        head.scale.set(0.94, 1.05, 0.96);
+        this.headGroup.add(head);
+
+        // Nose & warm cheeks
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), this.skinMat);
+        nose.position.set(0, -0.008, 0.108);
+        this.headGroup.add(nose);
+        for (const s of [-1, 1]) {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 10), this.eyeMat);
+          eye.position.set(s * 0.040, 0.006, 0.094);
+          const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 8), this.catchlightMat);
+          glint.position.set(s * 0.044, 0.012, 0.108);
+          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 8), this.blushMat);
+          cheek.scale.set(1.2, 0.7, 0.45);
+          cheek.position.set(s * 0.056, -0.020, 0.084);
+          this.headGroup.add(eye, glint, cheek);
+        }
+
+        // Flowing chestnut hair: crown, parted bangs, side locks framing cheeks, long back waves
+        const hairCrown = new THREE.Mesh(new THREE.SphereGeometry(0.123, 20, 16), this.hairMat);
+        hairCrown.scale.set(0.98, 1.04, 1.02);
+        hairCrown.position.set(0, 0.016, -0.012);
+        this.headGroup.add(hairCrown);
+
+        const bangL = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), this.hairMat);
+        bangL.scale.set(1.0, 0.78, 0.72);
+        bangL.position.set(-0.046, 0.062, 0.064);
+        bangL.rotation.z = 0.25;
+        const bangR = bangL.clone();
+        bangR.position.x = 0.046;
+        bangR.rotation.z = -0.25;
+        this.headGroup.add(bangL, bangR);
+
+        for (const s of [-1, 1]) {
+          const lock = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.024, 0.20, 10), this.hairMat);
+          lock.position.set(s * 0.094, -0.055, 0.022);
+          lock.rotation.z = s * -0.12;
+          this.headGroup.add(lock);
+        }
+
+        this.hairBackGroup = new THREE.Group();
+        this.hairBackGroup.position.set(0, -0.01, -0.065);
+        const hairFall = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.128, 0.34, 14), this.hairMat);
+        hairFall.scale.set(1.0, 1.0, 0.58);
+        hairFall.position.set(0, -0.14, -0.03);
+        hairFall.rotation.x = 0.16;
+        const hairTip = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10), this.hairMat);
+        hairTip.scale.set(1.05, 0.65, 0.55);
+        hairTip.position.set(0, -0.30, -0.055);
+        this.hairBackGroup.add(hairFall, hairTip);
+        this.headGroup.add(this.hairBackGroup);
+
+        // Delicate colour-tinted headband ribbon + slender golden halo behind her head
+        const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.116, 0.013, 8, 22, Math.PI * 1.15), this.dressMat);
+        ribbon.rotation.z = -Math.PI * 0.075;
+        ribbon.rotation.x = 0.28;
+        ribbon.position.set(0, 0.028, 0.008);
+        this.haloMesh = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.011, 8, 24), this.trimMat);
+        this.haloMesh.position.set(0, 0.035, -0.105);
+        this.headGroup.add(ribbon, this.haloMesh);
+
+        // 5. 24-Piece Shatter Shards (used when breaking, reassembling, or soaring into the rose window)
+        for (let i = 0; i < 24; i++) {
+          const yFrac = (i + 0.5) / 24;
+          const a = i * 2.39996;
+          const rad = (1 - yFrac * 0.65) * 0.18;
+          const homePos = new THREE.Vector3(Math.cos(a) * rad, 0.10 + yFrac * 0.96, Math.sin(a) * rad);
+          const geom = (i % 3 === 0)
+            ? new THREE.OctahedronGeometry(0.062, 0)
+            : new THREE.TetrahedronGeometry(0.072, 0);
+          const mesh = new THREE.Mesh(geom, i % 5 === 0 ? this.trimMat : this.shardMat);
+          mesh.position.copy(homePos);
+          this.shardGroup.add(mesh);
+          this.pieces.push({
+            mesh,
+            homePos,
+            homeRot: new THREE.Euler(i * 0.4, i * 0.7, 0),
+            wPos: new THREE.Vector3(),
+            vel: new THREE.Vector3(),
+            angVel: new THREE.Vector3(),
+            rot: new THREE.Euler(),
+            roundelOff: new THREE.Vector3(Math.cos(i * 1.15) * 0.36, Math.sin(i * 1.15) * 0.36, 0.08),
+          });
+        }
+      }
+
+      setColor(mask, safe, dangerNorm) {
+        const rgb = PALETTE_RGB[mask] || PALETTE_RGB[7];
+        const base = new THREE.Color(rgb[0], rgb[1], rgb[2]);
+        const warmSkin = new THREE.Color(0xf4ded0);
+        if (dangerNorm > 0.02) {
+          const flash = clamp(dangerNorm, 0, 1);
+          const crackCol = new THREE.Color(1.0, 0.92, 0.80);
+          this.dressMat.color.copy(base).lerp(crackCol, flash * 0.55);
+          this.dressMat.emissive.copy(base).lerp(crackCol, flash * 0.75);
+          this.dressMat.emissiveIntensity = 0.75 + flash * 1.35;
+          this.skinMat.emissive.copy(crackCol);
+          this.skinMat.emissiveIntensity = 0.25 + flash * 0.85;
+          this.shardMat.color.copy(this.dressMat.color);
+          this.shardMat.emissive.copy(this.dressMat.emissive);
+        } else {
+          this.dressMat.color.copy(base);
+          this.dressMat.emissive.copy(base);
+          this.dressMat.emissiveIntensity = safe ? 0.65 : 0.24;
+          this.skinMat.color.copy(warmSkin);
+          this.skinMat.emissive.copy(base).multiplyScalar(0.28).add(new THREE.Color(0x281812));
+          this.skinMat.emissiveIntensity = safe ? 0.42 : 0.16;
+          this.shardMat.color.copy(base);
+          this.shardMat.emissive.copy(base);
+        }
+        this.light.color.copy(base);
+        this.light.intensity = safe ? 1.85 : 0.75;
+      }
+
+      launchFailBreak(state) {
+        this.mode = 'fail';
+        this.bodyGroup.visible = false;
+        this.shardGroup.visible = true;
+        const cx = state.x - 8.0, cz = state.y;
+        this.root.position.set(0, 0, 0);
+        this.root.rotation.set(0, 0, 0);
+        this.root.scale.set(1, 1, 1);
+        const cosY = Math.cos(state.yaw), sinY = Math.sin(state.yaw);
+
+        this.pieces.forEach((p, idx) => {
+          const rx = p.homePos.x * cosY + p.homePos.z * sinY;
+          const rz = -p.homePos.x * sinY + p.homePos.z * cosY;
+          p.wPos.set(cx + rx, p.homePos.y + state.jumpHeight, cz + rz);
+          const ang = (idx / this.pieces.length) * Math.PI * 2 + (idx % 3) * 0.4;
+          const spd = 1.2 + ((idx * 29) % 11) * 0.24;
+          p.vel.set(Math.cos(ang) * spd, 1.6 + ((idx * 17) % 10) * 0.34, Math.sin(ang) * spd);
+          p.angVel.set(
+            (idx % 2 ? 1 : -1) * (4.0 + (idx % 5)),
+            (idx % 3 ? 1 : -1) * (3.5 + (idx % 4)),
+            (idx % 2 ? -1 : 1) * (4.5 + (idx % 3))
+          );
+          p.rot.copy(p.homeRot);
+          p.mesh.position.copy(p.wPos);
+          p.mesh.rotation.copy(p.rot);
+          p.mesh.scale.set(1, 1, 1);
+        });
+      }
+
+      stepFailPhysics(dt) {
+        for (const p of this.pieces) {
+          p.vel.y -= 11.5 * dt;
+          p.wPos.addScaledVector(p.vel, dt);
+          if (p.wPos.y < 0.055) {
+            p.wPos.y = 0.055;
+            if (Math.abs(p.vel.y) > 0.35) {
+              p.vel.y = -p.vel.y * 0.42;
+              p.vel.x *= 0.72;
+              p.vel.z *= 0.72;
+              p.angVel.multiplyScalar(0.65);
+            } else {
+              p.vel.set(p.vel.x * 0.85, 0, p.vel.z * 0.85);
+              p.angVel.multiplyScalar(0.80);
+            }
+          }
+          p.rot.x += p.angVel.x * dt;
+          p.rot.y += p.angVel.y * dt;
+          p.rot.z += p.angVel.z * dt;
+          p.mesh.position.copy(p.wPos);
+          p.mesh.rotation.copy(p.rot);
+        }
+        this.light.intensity = Math.max(0.15, this.light.intensity * (1 - dt * 1.4));
+      }
+
+      update(state, dt, reducedMotion) {
+        if (this.mode === 'fail') {
+          this.stepFailPhysics(dt);
+          return;
+        }
+
+        const safe = supports(state.underLight, state.color);
+        const dangerNorm = state.dangerTime / GRACE_TIME;
+        this.setColor(state.color, safe, dangerNorm);
+
+        const px = state.x - 8.0;
+        const pz = state.y;
+        const rnd = getRoundelPos(state.level);
+
+        if (state.inRoundel) {
+          this.root.visible = true;
+          this.bodyGroup.visible = true;
+          this.shardGroup.visible = false;
+          this.root.position.set(rnd.x - 8.0, rnd.z - 0.34, 0.14);
+          this.root.rotation.set(0, 0, 0);
+          this.root.scale.set(0.58, 0.58, 0.58);
+          this.leftLeg.rotation.x = 0; this.rightLeg.rotation.x = 0;
+          this.leftArm.rotation.set(-0.22, 0, -0.15);
+          this.rightArm.rotation.set(-0.22, 0, 0.15);
+          return;
+        }
+
+        if (state.won) {
+          this.bodyGroup.visible = false;
+          this.shardGroup.visible = true;
+          const winP = clamp(state.winTime / 1.35, 0, 1);
+          const ease = winP * winP * (3 - 2 * winP);
+          const arc = Math.sin(winP * Math.PI) * (reducedMotion ? 0.35 : 1.4);
+          const ox = state.winOrigin.x - 8.0, oz = state.winOrigin.y;
+          const rx = rnd.x - 8.0, ry = rnd.z, rz = 0.14;
+          this.root.position.set(0, 0, 0);
+          this.root.rotation.set(0, 0, 0);
+          this.root.scale.set(1, 1, 1);
+          this.root.visible = state.winTime < 1.38;
+          this.pieces.forEach((p, idx) => {
+            const ang = (idx / this.pieces.length) * Math.PI * 2;
+            const spread = Math.sin(winP * Math.PI) * 0.95;
+            p.mesh.position.set(
+              ox + (rx + p.roundelOff.x - ox) * ease + Math.cos(ang) * spread,
+              p.homePos.y + (ry + p.roundelOff.y - p.homePos.y) * ease + arc,
+              oz + (rz - oz) * ease + Math.sin(ang) * spread * 0.6
+            );
+            p.mesh.rotation.set(p.homeRot.x + (1 - ease) * idx * 0.6, p.homeRot.y + (1 - ease) * 4.5, p.homeRot.z);
+            const sc = 1.0 - ease * 0.52;
+            p.mesh.scale.set(sc, sc, sc);
+          });
+          return;
+        }
+
+        this.root.visible = true;
+
+        if (state.shatterTime > 0) {
+          this.bodyGroup.visible = false;
+          this.shardGroup.visible = true;
+          const shP = 1.0 - state.shatterTime / SHATTER_TIME;
+          const burst = Math.sin(shP * Math.PI);
+          const ease = shP * shP * (3 - 2 * shP);
+          const ox = state.shatterOrigin.x - 8.0, oz = state.shatterOrigin.y;
+          const cx = state.checkpoint.x - 8.0, cz = state.checkpoint.y;
+          this.root.position.set(0, 0, 0);
+          this.root.rotation.set(0, 0, 0);
+          this.root.scale.set(1, 1, 1);
+          this.pieces.forEach((p, idx) => {
+            const ang = (idx / this.pieces.length) * Math.PI * 2;
+            const radSp = burst * (reducedMotion ? 0.35 : 0.95);
+            p.mesh.position.set(
+              ox + (cx - ox) * ease + Math.cos(ang) * radSp,
+              Math.max(0.06, p.homePos.y + Math.sin(burst * Math.PI * 0.8) * 0.48 - burst * 0.2),
+              oz + (cz - oz) * ease + Math.sin(ang) * radSp
+            );
+            p.mesh.rotation.set(p.homeRot.x + burst * (idx % 2 ? 3.2 : -3.2), p.homeRot.y + burst * 4.0, p.homeRot.z + burst * 2.1);
+            p.mesh.scale.set(1, 1, 1);
+          });
+          return;
+        }
+
+        // Articulated human walking, idle breathing & joyful Easter-egg jump pose
+        this.bodyGroup.visible = true;
+        this.shardGroup.visible = false;
+        const tNow = performance.now() * 0.001;
+        const jumping = state.jumpHeight > 0.02;
+        const bob = state.moving && !reducedMotion && !jumping ? Math.abs(Math.sin(state.walkPhase)) * 0.045 : 0;
+        const breathe = !state.moving && !jumping ? Math.sin(tNow * 2.1) * 0.008 : 0;
+        const shudder = (dangerNorm > 0.02 && !reducedMotion) ? (Math.random() - 0.5) * 0.042 * dangerNorm : 0;
+
+        this.root.position.set(px + shudder, bob + breathe + state.jumpHeight, pz);
+        this.root.rotation.set(state.moving && !reducedMotion ? 0.07 : 0, state.yaw + state.jumpSpin, 0);
+        this.root.scale.set(1, 1, 1);
+
+        const stride = state.moving && !reducedMotion ? Math.sin(state.walkPhase) : 0;
+        if (jumping) {
+          this.leftLeg.rotation.x = 0.28;
+          this.rightLeg.rotation.x = -0.22;
+          this.leftArm.rotation.set(-0.35, 0, -0.78);
+          this.rightArm.rotation.set(-0.35, 0, 0.78);
+          this.hairBackGroup.rotation.x = 0.35;
+        } else {
+          this.leftLeg.rotation.x = stride * 0.52;
+          this.rightLeg.rotation.x = -stride * 0.52;
+          this.leftArm.rotation.set(-stride * 0.44, 0, -0.06);
+          this.rightArm.rotation.set(stride * 0.44, 0, 0.06);
+          this.hairBackGroup.rotation.x = state.moving ? 0.14 + Math.abs(stride) * 0.10 : 0.04 + Math.sin(tNow * 1.8) * 0.03;
+        }
+        this.headGroup.rotation.y = state.moving ? 0 : Math.sin(tNow * 0.9) * 0.08;
+        this.haloMesh.rotation.z = Math.sin(tNow * 1.6) * 0.06;
+      }
+    }
+
+    /* ---- 3D Volumetric Sunbeam Mesh Helper ---- */
+    function createVolumetricBeam(poly, panelY, colorHex, isScreen) {
+      const n = poly.length;
+      // Perimeter prism (n quads = 2n tris) + 2 cross interior curtains for lush 3D volume
+      const quadCount = n + 2;
+      const positions = new Float32Array(quadCount * 6 * 3);
+      const normals = new Float32Array(quadCount * 6 * 3);
+      const along = new Float32Array(quadCount * 6);
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      geom.setAttribute('aAlong', new THREE.BufferAttribute(along, 1));
+
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: BEAM_VS,
+        fragmentShader: BEAM_FS,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uColor: { value: new THREE.Color(colorHex[0], colorHex[1], colorHex[2]) },
+          uTime: { value: 0 },
+          uOpacity: { value: isScreen ? 0.14 : 0.12 },
+        },
+      });
+
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.frustumCulled = false;
+
+      const update = (sunT, timeSec, dayLight, boost) => {
+        const s = sun(sunT);
+        const tanAz = Math.tan(s.az);
+        const tanElCos = Math.tan(s.el) / Math.cos(s.az);
+
+        const topPts = [];
+        const botPts = [];
+        for (let i = 0; i < n; i++) {
+          const [u, z] = poly[i];
+          const d = Math.min(z / Math.max(tanElCos, 0.15), 9.6 - panelY);
+          const fx = u - d * tanAz;
+          const fy = panelY + d;
+          const fz = Math.max(0.02, z - d * tanElCos);
+          topPts.push(new THREE.Vector3(u - 8.0, z, panelY + 0.03));
+          botPts.push(new THREE.Vector3(fx - 8.0, fz, fy));
+        }
+
+        const pairs = [];
+        for (let i = 0; i < n; i++) pairs.push([i, (i + 1) % n]);
+        pairs.push([0, Math.floor(n / 2)]);
+        pairs.push([1, Math.min(n - 1, Math.floor(n / 2) + 1)]);
+
+        const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vN = new THREE.Vector3();
+        let pIdx = 0, aIdx = 0;
+
+        for (const [i0, i1] of pairs) {
+          const t0 = topPts[i0], t1 = topPts[i1];
+          const b0 = botPts[i0], b1 = botPts[i1];
+          vA.subVectors(t1, t0);
+          vB.subVectors(b0, t0);
+          vN.crossVectors(vA, vB).normalize();
+          if (vN.lengthSq() < 0.01) vN.set(0, 0, 1);
+
+          const verts = [t0, t1, b1, t0, b1, b0];
+          const al = [0, 0, 1, 0, 1, 1];
+          for (let k = 0; k < 6; k++) {
+            positions[pIdx] = verts[k].x;
+            positions[pIdx + 1] = verts[k].y;
+            positions[pIdx + 2] = verts[k].z;
+            normals[pIdx] = vN.x;
+            normals[pIdx + 1] = vN.y;
+            normals[pIdx + 2] = vN.z;
+            pIdx += 3;
+            along[aIdx++] = al[k];
+          }
+        }
+
+        geom.attributes.position.needsUpdate = true;
+        geom.attributes.normal.needsUpdate = true;
+        geom.attributes.aAlong.needsUpdate = true;
+        mat.uniforms.uTime.value = timeSec;
+        mat.uniforms.uOpacity.value = (isScreen ? 0.14 : 0.115) * dayLight * boost;
+      };
+
+      return { mesh, mat, geom, update };
+    }
+
+    /* ---- 3D Cathedral Scene & Renderer ---- */
+    const MAX_3D_PARTICLES = 240;
+
+    class Cathedral3DRenderer {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.16;
+        this.renderer.outputEncoding = THREE.sRGBEncoding;
+
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x0f121e);
+        this.scene.fog = new THREE.FogExp2(0x111524, 0.014);
+
+        this.camera = new THREE.PerspectiveCamera(42, 16 / 9.15, 0.1, 80);
+
+        // Orbit state (smoothly damped; user drags with mouse or presses Q/E to inspect the 3D cathedral)
+        this.camPresets = [
+          { name: 'Nave',    yaw: 0,    pitch: 0.44, dist: 16.6, lookY: 1.95, lookZ: 3.85 },
+          { name: 'Low',     yaw: 0.08, pitch: 0.28, dist: 15.2, lookY: 2.35, lookZ: 3.45 },
+          { name: 'Gallery', yaw: 0,    pitch: 0.68, dist: 17.8, lookY: 1.45, lookZ: 4.35 },
+        ];
+        this.camPresetIdx = 0;
+        this.cam = {
+          yaw: 0, targetYaw: 0,
+          pitch: 0.44, targetPitch: 0.44,
+          dist: 16.6, targetDist: 16.6,
+          look: new THREE.Vector3(0, 1.95, 3.85),
+          targetLook: new THREE.Vector3(0, 1.95, 3.85),
+        };
+
+        // Bright, rich cathedral lighting (Hemisphere skylight + warm ambient + sun/moon directional)
+        this.ambientLight = new THREE.AmbientLight(0x524c5c, 0.92);
+        this.scene.add(this.ambientLight);
+        this.hemiLight = new THREE.HemisphereLight(0x9cb4e4, 0x6b523b, 0.85);
+        this.scene.add(this.hemiLight);
+        this.sunLight = new THREE.DirectionalLight(0xffefd0, 1.15);
+        this.sunLight.position.set(0, 10, -4);
+        this.scene.add(this.sunLight);
+        this.dummyOpaque = makeDummyTexture(false);
+        this.dummyClear = makeDummyTexture(true);
+        this.sconceFlames = [];
+        this.bakedPanels = [];
+
+        this.buildStaticCathedral();
+        this.buildParticles();
+
+        this.levelGroup = new THREE.Group();
+        this.scene.add(this.levelGroup);
+        this.beams = [];
+        this.candleFlames = [];
+        this.kilnCores = [];
+        this.screenMats = [];
+
+        this.statue = new CrystalStatue3D();
+        this.scene.add(this.statue.root);
+
+        this.raycaster = new THREE.Raycaster();
+        this.w = 0; this.h = 0;
+      }
+
+      buildStaticCathedral() {
+        // Shared shader uniforms for the exact lightAt 3D floor, north wall & ray-traced stone architecture
+        this.sharedUniforms = {
+          uPanelMask0: { value: this.dummyOpaque },
+          uPanelMask1: { value: this.dummyClear },
+          uPanelTex0: { value: this.dummyOpaque },
+          uPanelTex1: { value: this.dummyClear },
+          uHasPanel1: { value: 0 },
+          uPanel1Y: { value: 1.2 },
+          uPanel1Clear: { value: 1 },
+          uCandleCount: { value: 0 },
+          uCandles: { value: Array.from({ length: MAX_CANDLES }, () => new THREE.Vector3()) },
+          uKilnCount: { value: 0 },
+          uKilns: { value: Array.from({ length: MAX_KILNS }, () => new THREE.Vector4()) },
+          uGoal: { value: new THREE.Vector4(2.5, 4.5, 0.55, 4) },
+          uRoundel: { value: new THREE.Vector3(2.35, 4.2, 0.56) },
+          uPlayer: { value: new THREE.Vector4(8, 4.5, 4, 0) },
+          uSun: { value: new THREE.Vector4(0, 1, 0.25, 0) },
+          uMoonlit: { value: 0.0 },
+          uFlags: { value: new THREE.Vector4(0, 0, 0, 1) },
+        };
+
+        // Distinct Ray-Traced Gothic Architectural Materials (columns, sandstone walls, lapis star ceiling, limestone ribs, porphyry bases)
+        const makeArchMat = (r, g, b, matType) => new THREE.ShaderMaterial({
+          vertexShader: STONE_ARCH_VS,
+          fragmentShader: STONE_ARCH_FS,
+          uniforms: {
+            ...this.sharedUniforms,
+            uBaseTint: { value: new THREE.Color(r, g, b) },
+            uMatType: { value: matType },
+          },
+        });
+
+        this.columnMat = makeArchMat(0.46, 0.39, 0.31, 1.0);    // Warm Bath travertine columns
+        this.sideWallMat = makeArchMat(0.35, 0.28, 0.24, 2.0);  // Rose-ochre & cream Gothic sandstone walls
+        this.ceilingMat = makeArchMat(0.14, 0.22, 0.48, 3.0);   // Lapis-lazuli gold-starred medieval vault ceiling
+        this.ribMat = makeArchMat(0.52, 0.46, 0.37, 4.0);       // Bright carved cream-limestone ribs & cornices
+        this.porphyryMat = makeArchMat(0.18, 0.27, 0.25, 5.0);  // Polished verde-antico porphyry plinths
+
+        const goldMat = new THREE.MeshStandardMaterial({
+          color: 0xd9aa4c,
+          emissive: 0x3b2608,
+          emissiveIntensity: 0.42,
+          roughness: 0.26,
+          metalness: 0.78,
+        });
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x2a2e3c, roughness: 0.48, metalness: 0.72 });
+        const oakMat = new THREE.MeshStandardMaterial({ color: 0x5c3721, roughness: 0.56, metalness: 0.08 });
+        const velvetMat = new THREE.MeshStandardMaterial({
+          color: 0x7a1c2a,
+          emissive: 0x24060c,
+          emissiveIntensity: 0.35,
+          roughness: 0.82,
+          metalness: 0.06,
+        });
+
+        // 1. 3D Polished Marble Cathedral Floor (exact lightAt + ray-traced reflection shader)
+        const floorMat = new THREE.ShaderMaterial({
+          vertexShader: FLOOR_VS,
+          fragmentShader: FLOOR_FS,
+          uniforms: this.sharedUniforms,
+        });
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.set(0, 0, 4.5);
+        this.floorMesh = floor;
+        this.scene.add(floor);
+
+        // 2. 3D North Wall with carved sandstone masonry, stained glass windows & rose roundel
+        const wallMat = new THREE.ShaderMaterial({
+          vertexShader: NORTH_WALL_VS,
+          fragmentShader: NORTH_WALL_FS,
+          uniforms: this.sharedUniforms,
+        });
+        const northWall = new THREE.Mesh(new THREE.PlaneGeometry(16.2, 6.2), wallMat);
+        northWall.position.set(0, 3.1, 0);
+        this.scene.add(northWall);
+
+        // 3. 3D Side Rose-Sandstone Walls, Lapis-Lazuli Starry Vault Ceiling, Travertine Piers & Gilded Accents
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7.2, 9.8), this.sideWallMat);
+        leftWall.position.set(-8.3, 3.6, 4.6);
+        this.scene.add(leftWall);
+
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7.2, 9.8), this.sideWallMat);
+        rightWall.position.set(8.3, 3.6, 4.6);
+        this.scene.add(rightWall);
+
+        // Painted Lapis-Lazuli & Gold-Starred Medieval Cathedral Vault Ceiling
+        const roof = new THREE.Mesh(new THREE.PlaneGeometry(17.2, 10.4), this.ceilingMat);
+        roof.rotation.x = Math.PI / 2;
+        roof.position.set(0, 7.15, 4.6);
+        this.scene.add(roof);
+
+        // North wall carved cream-limestone cornice & verde-porphyry sanctuary skirting
+        const topCornice = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.34, 0.44), this.ribMat);
+        topCornice.position.set(0, 6.08, 0.14);
+        this.scene.add(topCornice);
+
+        const corniceTrim = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.06, 0.46), goldMat);
+        corniceTrim.position.set(0, 5.91, 0.15);
+        this.scene.add(corniceTrim);
+
+        const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.22, 0.30), this.porphyryMat);
+        basePlinth.position.set(0, 0.11, 0.10);
+        this.scene.add(basePlinth);
+
+        // Helper for true curved pointed Gothic cream-limestone vault ribs
+        const addVaultRib = (p0, pCtrl, p1, radius = 0.14) => {
+          const curve = new THREE.QuadraticBezierCurve3(p0, pCtrl, p1);
+          const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, radius, 6, false), this.ribMat);
+          this.scene.add(tube);
+        };
+
+        const colZs = [0.22, 3.1, 6.0, 8.85];
+        for (let ci = 0; ci < colZs.length; ci++) {
+          const cz = colZs[ci];
+          for (const side of [-1, 1]) {
+            const x = side * 7.90;
+            // Warm fluted travertine Gothic pier + engaged colonnettes
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.55, 12), this.columnMat);
+            shaft.position.set(x, 2.78, cz);
+            this.scene.add(shaft);
+
+            for (const ang of [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5]) {
+              const collet = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.085, 5.5, 8), this.columnMat);
+              collet.position.set(x + Math.cos(ang) * 0.22, 2.76, cz + Math.sin(ang) * 0.22);
+              this.scene.add(collet);
+            }
+
+            // Polished verde-antico porphyry base plinth
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.38, 0.82), this.porphyryMat);
+            base.position.set(x, 0.19, cz);
+            this.scene.add(base);
+
+            // Carved limestone capital with gilded bronze astragal necking ring
+            const neckRing = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.045, 8, 16), goldMat);
+            neckRing.rotation.x = Math.PI / 2;
+            neckRing.position.set(x, 5.44, cz);
+            this.scene.add(neckRing);
+
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.29, 0.40, 8), this.ribMat);
+            cap.position.set(x, 5.66, cz);
+            this.scene.add(cap);
+
+            const abacus = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.12, 0.86), goldMat);
+            abacus.position.set(x, 5.88, cz);
+            this.scene.add(abacus);
+          }
+
+          // True Pointed Gothic Transverse Arch spanning across the nave
+          addVaultRib(new THREE.Vector3(-7.88, 5.72, cz), new THREE.Vector3(-4.2, 6.95, cz), new THREE.Vector3(0, 7.05, cz), 0.15);
+          addVaultRib(new THREE.Vector3( 7.88, 5.72, cz), new THREE.Vector3( 4.2, 6.95, cz), new THREE.Vector3(0, 7.05, cz), 0.15);
+
+          // Gilded gold-leaf ceiling boss keystone
+          const keystone = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), goldMat);
+          keystone.position.set(0, 7.02, cz);
+          this.scene.add(keystone);
+
+          // Diagonal groin-vault cross ribs, side wall arcade arches, royal crimson tapestries, sconces & oak choir benches
+          if (ci < colZs.length - 1) {
+            const nz = colZs[ci + 1];
+            const midZ = (cz + nz) * 0.5;
+            addVaultRib(new THREE.Vector3(-7.88, 5.72, cz), new THREE.Vector3(0, 7.05, midZ), new THREE.Vector3( 7.88, 5.72, nz), 0.10);
+            addVaultRib(new THREE.Vector3( 7.88, 5.72, cz), new THREE.Vector3(0, 7.05, midZ), new THREE.Vector3(-7.88, 5.72, nz), 0.10);
+
+            for (const side of [-1, 1]) {
+              const sx = side * 7.95;
+              addVaultRib(new THREE.Vector3(sx, 4.1, cz), new THREE.Vector3(sx, 5.85, midZ), new THREE.Vector3(sx, 4.1, nz), 0.11);
+
+              // Hanging royal-crimson velvet cathedral tapestry with gilded rod & bottom fringe
+              const tapX = side * 7.96;
+              const tapestry = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.35, 1.32), velvetMat);
+              tapestry.position.set(tapX, 3.05, midZ);
+              const tapRod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.52, 8), goldMat);
+              tapRod.rotation.x = Math.PI / 2;
+              tapRod.position.set(tapX - side * 0.04, 4.24, midZ);
+              const tapTrim = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 1.34), goldMat);
+              tapTrim.position.set(tapX, 1.88, midZ);
+              this.scene.add(tapestry, tapRod, tapTrim);
+
+              // Wrought-iron cathedral wall sconce with glowing flame mounted beside each bay
+              const scX = side * 7.72;
+              const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.06), ironMat);
+              bracket.position.set(scX + side * 0.12, 3.05, midZ);
+              const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 0.10, 8), goldMat);
+              cup.position.set(scX, 3.12, midZ);
+              const sFlame = new THREE.Mesh(
+                new THREE.ConeGeometry(0.065, 0.22, 6),
+                new THREE.MeshBasicMaterial({ color: 0xffdf99 })
+              );
+              sFlame.position.set(scX, 3.29, midZ);
+              this.scene.add(bracket, cup, sFlame);
+              this.sconceFlames.push({ flame: sFlame, idx: ci * 2 + (side > 0 ? 1 : 0) });
+
+              // Carved polished oak choir bench with velvet seat cushion (outside walkable 0.3 margin)
+              const bench = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 1.92), oakMat);
+              bench.position.set(side * 7.86, 0.21, midZ);
+              const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 1.84), velvetMat);
+              cushion.position.set(side * 7.85, 0.44, midZ);
+              this.scene.add(bench, cushion);
+            }
+          }
+        }
+
+        // Physical 3D Secret Corner Brick in the far south-east corner — exact same porphyry stone material so it blends seamlessly
+        this.cornerBrickMesh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.40), this.porphyryMat);
+        this.cornerBrickMesh.position.set(7.68, 0.11, 8.76);
+        this.scene.add(this.cornerBrickMesh);
+      }
+
+      buildParticles() {
+        this.motes = Array.from({ length: 140 }, () => ({
+          x: Math.random() * 16,
+          y: 0.3 + Math.random() * 8.4,
+          z: 0.25 + Math.random() * 5.1,
+          vx: (Math.random() - 0.5) * 0.16,
+          vz: 0.05 + Math.random() * 0.13,
+          size: 0.75 + Math.random() * 1.0,
+          phase: Math.random() * 6.28,
+        }));
+        this.sparks = [];
+
+        this.pPos = new Float32Array(MAX_3D_PARTICLES * 3);
+        this.pCol = new Float32Array(MAX_3D_PARTICLES * 3);
+        this.pSize = new Float32Array(MAX_3D_PARTICLES);
+        this.pAlpha = new Float32Array(MAX_3D_PARTICLES);
+
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.BufferAttribute(this.pPos, 3));
+        geom.setAttribute('aCol', new THREE.BufferAttribute(this.pCol, 3));
+        geom.setAttribute('aSize', new THREE.BufferAttribute(this.pSize, 1));
+        geom.setAttribute('aAlpha', new THREE.BufferAttribute(this.pAlpha, 1));
+        this.partGeom = geom;
+
+        this.partMat = new THREE.ShaderMaterial({
+          vertexShader: PARTICLE_3D_VS,
+          fragmentShader: PARTICLE_3D_FS,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: { uPixelRatio: { value: 1.0 } },
+        });
+
+        this.partPoints = new THREE.Points(geom, this.partMat);
+        this.partPoints.frustumCulled = false;
+        this.scene.add(this.partPoints);
+        this.trailAcc = 0;
+      }
+
+      spawnBurst3D(wx, wy, wz, mask, n, speed = 1.9) {
+        const rgb = PALETTE_RGB[mask] || PALETTE_RGB[7];
+        for (let i = 0; i < n; i++) {
+          if (this.sparks.length >= 100) this.sparks.shift();
+          const a = Math.random() * Math.PI * 2;
+          const sp = (0.35 + Math.random() * 0.85) * speed;
+          this.sparks.push({
+            x: wx + (Math.random() - 0.5) * 0.25,
+            y: wy + Math.random() * 0.45,
+            z: wz + (Math.random() - 0.5) * 0.25,
+            vx: Math.cos(a) * sp,
+            vy: 0.7 + Math.random() * 1.4,
+            vz: Math.sin(a) * sp,
+            r: rgb[0] * 1.35, g: rgb[1] * 1.35, b: rgb[2] * 1.35,
+            size: 1.05 + Math.random() * 1.2,
+            life: 0.55 + Math.random() * 0.65,
+            maxLife: 1.2,
+          });
+        }
+      }
+
+      updateParticles(dt, state, reducedMotion) {
+        const lvl = state.level;
+        const s = sun(state.t);
+        const tanAz = Math.tan(s.az);
+        const tanElCos = Math.tan(s.el) / Math.cos(s.az);
+
+        if (!reducedMotion && Math.random() < dt * 18) {
+          if (lvl.candles.length && this.sparks.length < 95) {
+            const c = lvl.candles[Math.floor(Math.random() * lvl.candles.length)];
+            const a = Math.random() * Math.PI * 2;
+            const radOff = Math.random() * c.r * 0.55;
+            this.sparks.push({
+              x: c.x - 8.0 + Math.cos(a) * radOff,
+              y: 0.18 + Math.random() * 0.24,
+              z: c.y + Math.sin(a) * radOff,
+              vx: (Math.random() - 0.5) * 0.14,
+              vy: 0.42 + Math.random() * 0.4,
+              vz: (Math.random() - 0.5) * 0.14,
+              r: 1.4, g: 0.96, b: 0.45,
+              size: 0.72 + Math.random() * 0.5,
+              life: 0.85 + Math.random() * 0.6,
+              maxLife: 1.45,
+            });
+          }
+          if (lvl.kilns.length && this.sparks.length < 95) {
+            const k = lvl.kilns[Math.floor(Math.random() * lvl.kilns.length)];
+            const rgb = PALETTE_RGB[k.mask] || PALETTE_RGB[7];
+            this.sparks.push({
+              x: k.x - 8.0 + (Math.random() - 0.5) * k.r,
+              y: 0.25,
+              z: k.y + (Math.random() - 0.5) * k.r,
+              vx: (Math.random() - 0.5) * 0.22,
+              vy: 0.55 + Math.random() * 0.55,
+              vz: (Math.random() - 0.5) * 0.22,
+              r: rgb[0] * 1.4, g: rgb[1] * 1.4, b: rgb[2] * 1.4,
+              size: 0.85 + Math.random() * 0.65,
+              life: 0.75 + Math.random() * 0.6,
+              maxLife: 1.35,
+            });
+          }
+        }
+
+        if (state.moving && !reducedMotion && state.shatterTime <= 0 && !state.won && !state.sunsetFailed) {
+          this.trailAcc += dt;
+          if (this.trailAcc > 0.08 && this.sparks.length < 95) {
+            this.trailAcc = 0;
+            const rgb = PALETTE_RGB[state.color] || PALETTE_RGB[7];
+            this.sparks.push({
+              x: state.x - 8.0 + (Math.random() - 0.5) * 0.18,
+              y: 0.2 + state.jumpHeight + Math.random() * 0.35,
+              z: state.y + (Math.random() - 0.5) * 0.18,
+              vx: (Math.random() - 0.5) * 0.14,
+              vy: 0.22 + Math.random() * 0.22,
+              vz: (Math.random() - 0.5) * 0.14,
+              r: rgb[0] * 1.3, g: rgb[1] * 1.3, b: rgb[2] * 1.3,
+              size: 0.7 + Math.random() * 0.6,
+              life: 0.55, maxLife: 0.55,
+            });
+          }
+        }
+
+        let count = 0;
+        for (let i = 0; i < this.motes.length && count < MAX_3D_PARTICLES; i++) {
+          const m = this.motes[i];
+          m.x = (m.x + m.vx * dt + 16) % 16;
+          m.z += m.vz * dt;
+          if (m.z > 5.5) { m.z = 0.25; m.x = Math.random() * 16; m.y = 0.3 + Math.random() * 8.4; }
+          m.phase += dt * 1.6;
+
+          let mask = 7;
+          for (const p of lvl.panels) {
+            const d = m.y - p.y;
+            if (d <= 0) continue;
+            const u = m.x + d * tanAz;
+            const z = m.z + d * tanElCos;
+            const hit = p.regions.find(r => inPoly(r.poly, u, z));
+            mask &= hit ? hit.mask : (p.outside === 'clear' ? 7 : 0);
+          }
+          if (mask === 0) continue;
+          const rgb = PALETTE_RGB[mask] || PALETTE_RGB[7];
+          const tw = 0.45 + 0.55 * Math.sin(m.phase);
+          this.pPos[count * 3] = m.x - 8.0;
+          this.pPos[count * 3 + 1] = m.z;
+          this.pPos[count * 3 + 2] = m.y;
+          this.pCol[count * 3] = rgb[0] * 1.3;
+          this.pCol[count * 3 + 1] = rgb[1] * 1.3;
+          this.pCol[count * 3 + 2] = rgb[2] * 1.3;
+          this.pSize[count] = m.size;
+          this.pAlpha[count] = 0.58 * tw;
+          count++;
+        }
+
+        for (let i = this.sparks.length - 1; i >= 0; i--) {
+          const sp = this.sparks[i];
+          sp.life -= dt;
+          if (sp.life <= 0) { this.sparks.splice(i, 1); continue; }
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.z += sp.vz * dt;
+          if (count < MAX_3D_PARTICLES) {
+            const a = clamp(sp.life / sp.maxLife, 0, 1);
+            this.pPos[count * 3] = sp.x;
+            this.pPos[count * 3 + 1] = sp.y;
+            this.pPos[count * 3 + 2] = sp.z;
+            this.pCol[count * 3] = sp.r;
+            this.pCol[count * 3 + 1] = sp.g;
+            this.pCol[count * 3 + 2] = sp.b;
+            this.pSize[count] = sp.size * (0.5 + 0.5 * a);
+            this.pAlpha[count] = a * 0.92;
+            count++;
+          }
+        }
+
+        this.partGeom.setDrawRange(0, count);
+        this.partGeom.attributes.position.needsUpdate = true;
+        this.partGeom.attributes.aCol.needsUpdate = true;
+        this.partGeom.attributes.aSize.needsUpdate = true;
+        this.partGeom.attributes.aAlpha.needsUpdate = true;
+      }
+
+      clearLevelGroup() {
+        while (this.levelGroup.children.length > 0) {
+          const ch = this.levelGroup.children[0];
+          this.levelGroup.remove(ch);
+        }
+        this.beams.forEach(b => { b.geom.dispose(); b.mat.dispose(); });
+        this.beams = [];
+        this.candleFlames = [];
+        this.kilnCores = [];
+        this.screenMats = [];
+        this.bakedPanels.forEach(bp => { bp.smoothTex.dispose(); bp.maskTex.dispose(); });
+        this.bakedPanels = [];
+      }
+
+      setLevel(level) {
+        this.clearLevelGroup();
+        this.sparks.length = 0;
+        this.statue.mode = 'normal';
+
+        // Bake panel textures
+        const p0 = level.panels[0] ? bakePanelDataTextures(level.panels[0]) : null;
+        const p1 = level.panels[1] ? bakePanelDataTextures(level.panels[1]) : null;
+        if (p0) this.bakedPanels.push(p0);
+        if (p1) this.bakedPanels.push(p1);
+
+        const u = this.sharedUniforms;
+        u.uPanelMask0.value = p0 ? p0.maskTex : this.dummyOpaque;
+        u.uPanelTex0.value = p0 ? p0.smoothTex : this.dummyOpaque;
+        u.uPanelMask1.value = p1 ? p1.maskTex : this.dummyClear;
+        u.uPanelTex1.value = p1 ? p1.smoothTex : this.dummyClear;
+        u.uHasPanel1.value = level.panels.length > 1 ? 1.0 : 0.0;
+        u.uPanel1Y.value = level.panels.length > 1 ? level.panels[1].y : 1.2;
+        u.uPanel1Clear.value = (level.panels.length > 1 && level.panels[1].outside === 'clear') ? 1.0 : 0.0;
+        u.uMoonlit.value = level.moonlit ? 1.0 : 0.0;
+
+        // Shift cathedral ambiance between sunlit warmth and nocturnal silver moonlight
+        if (level.moonlit) {
+          this.scene.background.setHex(0x090f20);
+          this.scene.fog.color.setHex(0x0b1228);
+          this.scene.fog.density = 0.015;
+          this.ambientLight.color.setHex(0x3a4f7c);
+          this.ambientLight.intensity = 0.98;
+          this.hemiLight.color.setHex(0x88b8ff);
+          this.hemiLight.groundColor.setHex(0x283454);
+          this.hemiLight.intensity = 0.95;
+          this.sunLight.color.setHex(0xc8e4ff);
+        } else {
+          this.scene.background.setHex(0x0f121e);
+          this.scene.fog.color.setHex(0x111524);
+          this.scene.fog.density = 0.014;
+          this.ambientLight.color.setHex(0x524c5c);
+          this.ambientLight.intensity = 0.92;
+          this.hemiLight.color.setHex(0x9cb4e4);
+          this.hemiLight.groundColor.setHex(0x6b523b);
+          this.hemiLight.intensity = 0.85;
+          this.sunLight.color.setHex(0xffefd0);
+        }
+
+        u.uCandleCount.value = level.candles.length;
+        for (let i = 0; i < MAX_CANDLES; i++) {
+          const c = level.candles[i];
+          if (c) u.uCandles.value[i].set(c.x, c.y, c.r);
+          else u.uCandles.value[i].set(0, 0, 0);
+        }
+
+        u.uKilnCount.value = level.kilns.length;
+        for (let i = 0; i < MAX_KILNS; i++) {
+          const k = level.kilns[i];
+          if (k) u.uKilns.value[i].set(k.x, k.y, k.r, k.mask);
+          else u.uKilns.value[i].set(0, 0, 0, 0);
+        }
+        u.uGoal.value.set(level.goal.x, level.goal.y, level.goal.r, level.goal.mask);
+        const roundel = getRoundelPos(level);
+        u.uRoundel.value.set(roundel.x, roundel.z, roundel.r);
+
+        const frameStoneMat = this.ribMat;
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xcba14f, roughness: 0.30, metalness: 0.78 });
+        const waxMat = new THREE.MeshStandardMaterial({ color: 0xf4ead6, roughness: 0.65, metalness: 0.05 });
+        const freshBrickMat = new THREE.MeshStandardMaterial({ color: 0x8b6149, roughness: 0.84, metalness: 0.04 });
+        const cutStoneBrickMat = new THREE.MeshStandardMaterial({ color: 0x9c8b76, roughness: 0.80, metalness: 0.05 });
+        const scaffoldWoodMat = new THREE.MeshStandardMaterial({ color: 0x6b4b2e, roughness: 0.78, metalness: 0.04 });
+
+        // 1. 3D Extruded Window Stone Frames & Volumetric God-Rays for North Wall
+        if (level.panels[0]) {
+          for (const reg of level.panels[0].regions) {
+            const poly = reg.poly;
+            for (let i = 0; i < poly.length; i++) {
+              const [x0, z0] = poly[i];
+              const [x1, z1] = poly[(i + 1) % poly.length];
+              const len = Math.hypot(x1 - x0, z1 - z0);
+              const ang = Math.atan2(z1 - z0, x1 - x0);
+              const bar = new THREE.Mesh(new THREE.BoxGeometry(len + 0.14, 0.14, 0.24), frameStoneMat);
+              bar.position.set((x0 + x1) * 0.5 - 8.0, (z0 + z1) * 0.5, 0.08);
+              bar.rotation.z = ang;
+              this.levelGroup.add(bar);
+            }
+            const rgb = PALETTE_RGB[reg.mask] || PALETTE_RGB[7];
+            const beam = createVolumetricBeam(poly, 0, rgb, false);
+            this.levelGroup.add(beam.mesh);
+            this.beams.push(beam);
+          }
+        }
+
+        // 2. 3D Carved Stone Rose Window Frame on North Wall (clearly separated from other windows)
+        const roseRing = new THREE.Mesh(new THREE.TorusGeometry(roundel.r + 0.10, 0.10, 8, 24), frameStoneMat);
+        roseRing.position.set(roundel.x - 8.0, roundel.z, 0.09);
+        this.levelGroup.add(roseRing);
+
+        // 3. 3D Foreground Stained-Glass Windows Set Inside an Under-Construction Brick/Stone Partition Wall
+        if (level.panels[1] && p1) {
+          const py = level.panels[1].y;
+          const brickGeo = new THREE.BoxGeometry(0.42, 0.20, 0.24);
+          const looseBrickGeo = new THREE.BoxGeometry(0.32, 0.13, 0.17);
+          const blockGeo = new THREE.BoxGeometry(0.46, 0.26, 0.30);
+
+          level.panels[1].regions.forEach((reg, regIdx) => {
+            let minU = 99, maxU = -99, minZ = 99, maxZ = -99;
+            for (const [pu, pz] of reg.poly) {
+              if (pu < minU) minU = pu; if (pu > maxU) maxU = pu;
+              if (pz < minZ) minZ = pz; if (pz > maxZ) maxZ = pz;
+            }
+            const sw = maxU - minU, sh = maxZ - minZ;
+            const cx = (minU + maxU) * 0.5 - 8.0, cy = (minZ + maxZ) * 0.5;
+            const rgb = PALETTE_RGB[reg.mask] || PALETTE_RGB[7];
+
+            const sMat = new THREE.ShaderMaterial({
+              vertexShader: HANGING_SCREEN_VS,
+              fragmentShader: HANGING_SCREEN_FS,
+              transparent: true,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+              uniforms: {
+                uPanelTex: { value: p1.smoothTex },
+                uColor: { value: new THREE.Color(rgb[0], rgb[1], rgb[2]) },
+                uSunT: { value: level.sun0 },
+                uDayLight: { value: 1.0 },
+              },
+            });
+            this.screenMats.push(sMat);
+            const pane = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), sMat);
+            pane.position.set(cx, cy, py);
+            this.levelGroup.add(pane);
+
+            // Temporary wooden & carved-stone window frame seated into the rising masonry wall
+            const sillBeam = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.44, 0.14, 0.34), frameStoneMat);
+            sillBeam.position.set(cx, minZ - 0.05, py);
+            const topBar = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.16, 0.10, 0.14), scaffoldWoodMat);
+            topBar.position.set(cx, maxZ + 0.03, py);
+            const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.11, sh + 0.12, 0.14), frameStoneMat);
+            leftBar.position.set(minU - 8.0 - 0.03, cy, py);
+            const rightBar = new THREE.Mesh(new THREE.BoxGeometry(0.11, sh + 0.12, 0.14), frameStoneMat);
+            rightBar.position.set(maxU - 8.0 + 0.03, cy, py);
+            this.levelGroup.add(sillBeam, topBar, leftBar, rightBar);
+
+            // Staggered brick & stone courses rising from the floor up to the window sill (like a new wall being built)
+            const courses = Math.max(4, Math.floor((minZ - 0.10) / 0.26));
+            const courseH = (minZ - 0.12) / courses;
+            for (let row = 0; row < courses; row++) {
+              const rowY = (row + 0.5) * courseH;
+              const extraSpan = (courses - 1 - row) * 0.16 + 0.24;
+              const startX = minU - 8.0 - extraSpan;
+              const endX = maxU - 8.0 + extraSpan;
+              const offset = (row % 2) * 0.22;
+              for (let bx = startX + offset; bx <= endX - 0.14; bx += 0.46) {
+                const hash = Math.abs(Math.sin(bx * 11.3 + row * 7.1 + regIdx * 3.7));
+                const mat = hash > 0.62 ? freshBrickMat : (hash > 0.28 ? this.sideWallMat : cutStoneBrickMat);
+                const blk = new THREE.Mesh(blockGeo, mat);
+                blk.scale.set(0.96, courseH / 0.26, 0.94 + hash * 0.12);
+                blk.position.set(bx + 0.20, rowY, py);
+                this.levelGroup.add(blk);
+              }
+            }
+
+            // Unfinished stepped masonry jamb blocks climbing partway up each side of the glass
+            const leftSideCourses = 6 + (regIdx % 2) * 2;
+            const rightSideCourses = 8 - (regIdx % 2) * 2;
+            for (let c = 0; c < leftSideCourses; c++) {
+              const blk = new THREE.Mesh(brickGeo, c % 3 === 0 ? freshBrickMat : cutStoneBrickMat);
+              const stagger = (c % 2) * 0.12;
+              blk.position.set(minU - 8.0 - 0.24 - stagger, minZ + 0.12 + c * 0.22, py);
+              this.levelGroup.add(blk);
+            }
+            for (let c = 0; c < rightSideCourses; c++) {
+              const blk = new THREE.Mesh(brickGeo, c % 3 === 1 ? freshBrickMat : cutStoneBrickMat);
+              const stagger = (c % 2) * 0.12;
+              blk.position.set(maxU - 8.0 + 0.24 + stagger, minZ + 0.12 + c * 0.22, py);
+              this.levelGroup.add(blk);
+            }
+
+            // Light wooden mason's trestle / scaffolding tucked tightly beside the rising wall
+            const scafSide = regIdx % 2 === 0 ? (minU - 8.0 - 0.55) : (maxU - 8.0 + 0.55);
+            const postH = minZ + 1.55;
+            for (const dz of [-0.22, 0.22]) {
+              const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, postH, 6), scaffoldWoodMat);
+              post.position.set(scafSide, postH * 0.5, py + dz);
+              this.levelGroup.add(post);
+            }
+            const plank = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.055, 0.52), scaffoldWoodMat);
+            plank.position.set(scafSide + (regIdx % 2 === 0 ? 0.12 : -0.12), minZ - 0.04, py);
+            this.levelGroup.add(plank);
+
+            // Neat stacks & loose bricks resting on the floor around the base of the rising wall
+            const pileOffsets = [
+              { x: minU - 8.0 - 0.62, z: py + 0.34, stack: 3, rot: 0.18 },
+              { x: maxU - 8.0 + 0.56, z: py + 0.32, stack: 2, rot: -0.24 },
+              { x: cx - sw * 0.24, z: py + 0.36, stack: 1, rot: 0.42 },
+              { x: cx + sw * 0.18, z: py + 0.38, stack: 1, rot: -0.55 },
+              { x: cx + sw * 0.02, z: py - 0.34, stack: 2, rot: 0.12 },
+              { x: minU - 8.0 + 0.28, z: py + 0.35, stack: 1, rot: 0.78 },
+            ];
+            pileOffsets.forEach((po, pi) => {
+              for (let s = 0; s < po.stack; s++) {
+                const bMesh = new THREE.Mesh(looseBrickGeo, (pi + s) % 2 === 0 ? freshBrickMat : cutStoneBrickMat);
+                bMesh.position.set(po.x + s * 0.03, 0.065 + s * 0.132, po.z - s * 0.02);
+                bMesh.rotation.y = po.rot + s * 0.15;
+                this.levelGroup.add(bMesh);
+              }
+            });
+
+            // Combined filtered color beam from foreground window toward floor
+            let parentMask = 7;
+            if (level.panels[0]) {
+              const midU = (minU + maxU) * 0.5, midZ = (minZ + maxZ) * 0.5;
+              const hit = level.panels[0].regions.find(r => inPoly(r.poly, midU, midZ));
+              if (hit) parentMask = hit.mask;
+            }
+            const filteredMask = parentMask & reg.mask;
+            if (filteredMask > 0) {
+              const beam = createVolumetricBeam(reg.poly, py, PALETTE_RGB[filteredMask] || rgb, true);
+              this.levelGroup.add(beam.mesh);
+              this.beams.push(beam);
+            }
+          });
+        }
+
+        // 4. Sanctuary Candle Pools (omit the vertical candlestick needle at start, goal & kiln spots so the girl never stands on one)
+        level.candles.forEach((c, idx) => {
+          const nearStart = Math.hypot(c.x - level.start.x, c.y - level.start.y) < 0.5;
+          const nearGoal = Math.hypot(c.x - level.goal.x, c.y - level.goal.y) < 0.5;
+          const nearKiln = level.kilns.some(k => Math.hypot(c.x - k.x, c.y - k.y) < 0.5);
+
+          const g = new THREE.Group();
+          g.position.set(c.x - 8.0, 0, c.y);
+
+          const pt = new THREE.PointLight(0xffbe68, 1.05, 5.2, 1.8);
+          pt.position.y = 0.55;
+          g.add(pt);
+
+          if (!nearStart && !nearGoal && !nearKiln) {
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 0.08, 8), brassMat);
+            base.position.y = 0.04;
+            const taper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.28, 8), waxMat);
+            taper.position.y = 0.22;
+            const flameMat = new THREE.MeshBasicMaterial({ color: 0xffdf99 });
+            const flame = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.15, 6), flameMat);
+            flame.position.y = 0.43;
+            g.add(base, taper, flame);
+            this.candleFlames.push({ flame, pt, idx });
+          } else {
+            this.candleFlames.push({ flame: null, pt, idx });
+          }
+
+          this.levelGroup.add(g);
+        });
+
+        // 5. 3D Reliquary Fire-Brazier Kilns
+        level.kilns.forEach((k, idx) => {
+          const rgb = PALETTE_RGB[k.mask] || PALETTE_RGB[7];
+          const col = new THREE.Color(rgb[0], rgb[1], rgb[2]);
+          const g = new THREE.Group();
+          g.position.set(k.x - 8.0, 0, k.y);
+
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(k.r * 0.85, 0.065, 6, 8), brassMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 0.07;
+
+          const coreMat = new THREE.MeshStandardMaterial({
+            color: col, emissive: col, emissiveIntensity: 1.4,
+            roughness: 0.15, metalness: 0.25, flatShading: true,
+          });
+          const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), coreMat);
+          core.position.y = 0.34;
+
+          const pt = new THREE.PointLight(col, 1.4, 4.5, 1.8);
+          pt.position.y = 0.55;
+
+          g.add(ring, core, pt);
+          this.levelGroup.add(g);
+          this.kilnCores.push({ core, pt, idx });
+        });
+      }
+
+      resetCamera() {
+        this.camPresetIdx = 0;
+        const p = this.camPresets[0];
+        this.cam.targetYaw = p.yaw;
+        this.cam.targetPitch = p.pitch;
+        this.cam.targetDist = p.dist;
+        this.cam.targetLook.set(0, p.lookY, p.lookZ);
+      }
+
+      cycleCameraPreset() {
+        this.camPresetIdx = (this.camPresetIdx + 1) % this.camPresets.length;
+        const p = this.camPresets[this.camPresetIdx];
+        this.cam.targetYaw = p.yaw;
+        this.cam.targetPitch = p.pitch;
+        this.cam.targetDist = p.dist;
+        this.cam.targetLook.set(0, p.lookY, p.lookZ);
+        return p.name;
+      }
+
+      resize(w, h) {
+        if (this.w === w && this.h === h) return;
+        this.w = w; this.h = h;
+        this.renderer.setSize(w, h, false);
+        this.camera.aspect = w / Math.max(1, h);
+        this.camera.updateProjectionMatrix();
+        this.partMat.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
+      }
+
+      pickStageClick(ndcX, ndcY, level) {
+        this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+        // Check 3D secret corner brick hit first
+        if (this.raycaster.intersectObject(this.cornerBrickMesh).length > 0) {
+          return { type: 'brick' };
+        }
+        // Check floor hit to see if user tapped a kiln
+        const hits = this.raycaster.intersectObject(this.floorMesh);
+        if (hits.length > 0) {
+          const p = hits[0].point;
+          const gx = p.x + 8.0, gy = p.z;
+          for (const k of level.kilns) {
+            if (Math.hypot(gx - k.x, gy - k.y) <= Math.max(k.r * 2.2, 0.95)) {
+              return { type: 'kiln' };
+            }
+          }
+        }
+        return null;
+      }
+
+      draw(state, opts, timeSec, dtSec, fade, cutscene) {
+        // Camera framing: smooth zoom-in on the girl during the Fail Break cutscene!
+        if (cutscene && cutscene.type === 'fail') {
+          this.cam.targetLook.set(state.x - 8.0, 0.65, state.y);
+          this.cam.targetDist = 5.2;
+          this.cam.targetPitch = 0.34;
+          this.cam.targetYaw = Math.sin(cutscene.time * 0.45) * 0.28;
+        } else {
+          const cpPreset = this.camPresets[this.camPresetIdx];
+          this.cam.targetLook.set(0, cpPreset.lookY, cpPreset.lookZ);
+        }
+
+        const damp = 1 - Math.exp(-dtSec * 6.5);
+        this.cam.yaw += (this.cam.targetYaw - this.cam.yaw) * damp;
+        this.cam.pitch += (this.cam.targetPitch - this.cam.pitch) * damp;
+        this.cam.dist += (this.cam.targetDist - this.cam.dist) * damp;
+        this.cam.look.lerp(this.cam.targetLook, damp);
+
+        const cp = Math.cos(this.cam.pitch);
+        this.camera.position.set(
+          this.cam.look.x + Math.sin(this.cam.yaw) * cp * this.cam.dist,
+          this.cam.look.y + Math.sin(this.cam.pitch) * this.cam.dist,
+          this.cam.look.z + Math.cos(this.cam.yaw) * cp * this.cam.dist
+        );
+        this.camera.lookAt(this.cam.look);
+
+        const s = sun(state.t);
+        const tanAz = Math.tan(s.az);
+        const tanElCos = Math.tan(s.el) / Math.cos(s.az);
+        const winGlow = state.roundelGlow !== undefined
+          ? state.roundelGlow
+          : (state.won ? clamp((state.winTime - 0.9) / 0.9, 0, 1) : 0);
+        const failDim = (cutscene && cutscene.type === 'fail')
+          ? clamp(1.0 - cutscene.time * 0.45, 0.14, 1.0)
+          : 1.0;
+
+        this.sunLight.position.set(Math.sin(s.az) * 12, Math.sin(s.el) * 14 + 3, -6);
+        this.sunLight.intensity = (1.12 - 0.32 * smoothstepJS(0.84, 1.0, state.t)) * failDim;
+
+        const u = this.sharedUniforms;
+        u.uSun.value.set(tanAz, tanElCos, state.t, timeSec);
+        u.uPlayer.value.set(state.x, state.y, state.color, state.jumpHeight);
+        u.uFlags.value.set(opts.boldMotifs ? 1 : 0, opts.debug ? 1 : 0, winGlow, failDim);
+
+        const dayLight = (1.0 - 0.35 * smoothstepJS(0.86, 1.0, state.t)) * failDim;
+        const beamBoost = (state.level.moonlit ? 1.18 : 1.0) + winGlow * 0.7;
+        for (const b of this.beams) b.update(state.t, timeSec, dayLight, beamBoost);
+        for (const sm of this.screenMats) {
+          sm.uniforms.uSunT.value = state.t;
+          sm.uniforms.uDayLight.value = dayLight;
+        }
+
+        // Flicker sanctuary candles, wall sconces & pulse kiln crystals
+        for (const sf of this.sconceFlames) {
+          const flk = 0.88 + 0.14 * Math.sin(timeSec * 9.4 + sf.idx * 2.1);
+          sf.flame.scale.set(1, flk, 1);
+          sf.flame.material.color.setHex(state.level.moonlit ? 0xc8e4ff : 0xffdf99);
+        }
+        for (const cf of this.candleFlames) {
+          const flk = 0.90 + 0.12 * Math.sin(timeSec * 10.2 + cf.idx * 2.3) * Math.cos(timeSec * 4.7 + cf.idx);
+          if (cf.flame) cf.flame.scale.set(1, flk, 1);
+          cf.pt.intensity = 1.15 * flk;
+        }
+        for (const kc of this.kilnCores) {
+          kc.core.rotation.y = timeSec * 1.4 + kc.idx;
+          kc.core.position.y = 0.34 + Math.sin(timeSec * 3.1 + kc.idx) * 0.05;
+          kc.pt.intensity = 1.45 + 0.35 * Math.sin(timeSec * 4.2 + kc.idx);
+        }
+
+        this.statue.update(state, dtSec, opts.reducedMotion);
+        this.updateParticles(dtSec, state, opts.reducedMotion);
+
+        this.renderer.toneMappingExposure = 1.24 * fade;
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    function smoothstepJS(e0, e1, x) {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    /* =========================================================================
+     * 7. INPUT CONTROLLER (WALK + 3D MOUSE CAMERA ORBIT + KILN + EASTER EGG)
+     * ========================================================================= */
+    class InputController {
+      constructor(stageEl, canvasEl, touchBarEl, cb) {
+        this.keys = new Set();
+        this.kilnQueued = false;
+        this.hasInteracted = false;
+        this.stickPointerId = null;
+        this.stickOrigin = { x: 0, y: 0 };
+        this.stickVec = { x: 0, y: 0 };
+
+        // Mouse camera orbit state
+        this.draggingCam = false;
+        this.dragMoved = 0;
+        this.lastMouse = { x: 0, y: 0 };
+
+        this.stageEl = stageEl;
+        this.touchBarEl = touchBarEl;
+        this.stickVisual = document.getElementById('stick-visual');
+        this.stickKnob = document.getElementById('stick-knob');
+        this.cb = cb;
+
+        window.addEventListener('keydown', e => {
+          if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+          this.markInput();
+          if (e.code === 'Space' && !e.repeat) this.kilnQueued = true;
+          if (e.code === 'KeyR' && !e.repeat) this.cb.onRestart();
+          this.keys.add(e.code);
+        });
+        window.addEventListener('keyup', e => this.keys.delete(e.code));
+
+        // Mouse camera orbit (mousedown, mousemove, mouseup) + click-to-kiln / brick
+        canvasEl.addEventListener('mousedown', e => {
+          this.markInput();
+          this.draggingCam = true;
+          this.dragMoved = 0;
+          this.lastMouse = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mousemove', e => {
+          if (!this.draggingCam) return;
+          const dx = e.clientX - this.lastMouse.x;
+          const dy = e.clientY - this.lastMouse.y;
+          this.lastMouse = { x: e.clientX, y: e.clientY };
+          this.dragMoved += Math.hypot(dx, dy);
+          this.cb.onOrbit(dx, dy);
+        });
+
+        window.addEventListener('mouseup', e => {
+          if (!this.draggingCam) return;
+          this.draggingCam = false;
+          if (this.dragMoved < 6) {
+            const rect = canvasEl.getBoundingClientRect();
+            const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            const hit = this.cb.onStageClick(ndcX, ndcY);
+            if (hit && hit.type === 'kiln') this.kilnQueued = true;
+          }
+        });
+
+        canvasEl.addEventListener('wheel', e => {
+          e.preventDefault();
+          this.cb.onZoom(e.deltaY);
+        }, { passive: false });
+
+        canvasEl.addEventListener('dblclick', () => this.cb.onResetCam());
+
+        // Touch controls
+        stageEl.addEventListener('pointerdown', e => {
+          if (e.pointerType !== 'touch') return;
+          if (e.target.closest('button') || e.target.closest('.modal-backdrop') || e.target.closest('#title-overlay')) return;
+          this.markInput();
+          const rect = canvasEl.getBoundingClientRect();
+          const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          const hit = this.cb.onStageClick(ndcX, ndcY);
+          if (hit && hit.type === 'kiln') { this.kilnQueued = true; return; }
+          if (hit && hit.type === 'brick') return;
+          if (this.stickPointerId === null) this.beginStick(e, stageEl);
+        });
+
+        touchBarEl.addEventListener('pointerdown', e => {
+          this.markInput();
+          if (this.stickPointerId === null) this.beginStick(e, touchBarEl);
+        });
+
+        window.addEventListener('pointermove', e => {
+          if (e.pointerId === this.stickPointerId) this.moveStick(e);
+        });
+
+        const endPointer = e => {
+          if (e.pointerId === this.stickPointerId) {
+            this.stickPointerId = null; this.stickVec = { x: 0, y: 0 };
+            this.stickVisual.style.display = 'none';
+          }
+        };
+        window.addEventListener('pointerup', endPointer);
+        window.addEventListener('pointercancel', endPointer);
+      }
+
+      markInput() {
+        if (!this.hasInteracted) {
+          this.hasInteracted = true;
+          this.cb.onFirstInput();
+        }
+      }
+
+      beginStick(e, captureEl) {
+        this.stickPointerId = e.pointerId;
+        captureEl.setPointerCapture(e.pointerId);
+        this.stickOrigin = { x: e.clientX, y: e.clientY };
+        this.stickVec = { x: 0, y: 0 };
+        if (captureEl === this.touchBarEl) {
+          const r = this.touchBarEl.getBoundingClientRect();
+          this.stickVisual.style.display = 'block';
+          this.stickVisual.style.left = `${e.clientX - r.left}px`;
+          this.stickVisual.style.top = `${e.clientY - r.top}px`;
+          this.stickKnob.style.transform = 'translate(-50%, -50%)';
+        }
+      }
+
+      moveStick(e) {
+        const maxR = 44;
+        let dx = e.clientX - this.stickOrigin.x, dy = e.clientY - this.stickOrigin.y;
+        const len = Math.hypot(dx, dy);
+        if (len > maxR) { dx = (dx / len) * maxR; dy = (dy / len) * maxR; }
+        this.stickVec = { x: dx / maxR, y: dy / maxR };
+        this.stickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      }
+
+      sample() {
+        let vx = 0, vy = 0;
+        if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) vx -= 1;
+        if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) vx += 1;
+        if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) vy -= 1;
+        if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) vy += 1;
+        if (!vx && !vy && this.stickPointerId !== null) { vx = this.stickVec.x; vy = this.stickVec.y; }
+
+        const useKiln = this.kilnQueued;
+        this.kilnQueued = false;
+        let camPan = 0;
+        if (this.keys.has('KeyQ')) camPan -= 1;
+        if (this.keys.has('KeyE')) camPan += 1;
+        return { vx, vy, useKiln, camPan };
+      }
+    }
+
+    /* =========================================================================
+     * 8. BOOTSTRAP, CUTSCENES (INTRO, FAIL BREAK, ENDING) & MAIN LOOP
+     * ========================================================================= */
+    const params = new URLSearchParams(window.location.search);
+    const stageEl = document.getElementById('stage-wrap');
+    const canvas = document.getElementById('gl');
+    const touchBarEl = document.getElementById('touch-bar');
+    const sunArcSvg = document.getElementById('sun-arc');
+    const sunTrack = document.getElementById('sun-track');
+    const sunOrb = document.getElementById('sun-orb');
+    const sunGlow = document.getElementById('sun-glow');
+    const levelPill = document.getElementById('level-pill');
+    const titleOverlay = document.getElementById('title-overlay');
+    const sunsetBanner = document.getElementById('sunset-banner');
+    const hintEl = document.getElementById('hint');
+    const debugHud = document.getElementById('debug-hud');
+
+    const opts = {
+      dayDuration: 28,
+      boldMotifs: false,
+      reducedMotion: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      debug: params.get('debug') === '1',
+      muted: false,
+    };
+
+    const optSunPace = document.getElementById('opt-sun-pace');
+    const optBold = document.getElementById('opt-bold-motifs');
+    const optReduced = document.getElementById('opt-reduced-motion');
+    const optDebug = document.getElementById('opt-debug');
+    const btnMute = document.getElementById('btn-mute');
+    const btnCam = document.getElementById('btn-cam');
+    const secretBrickBtn = document.getElementById('secret-brick');
+    const cutsceneUI = document.getElementById('cutscene-ui');
+    const cutsceneCaption = document.getElementById('cutscene-caption');
+    const endingCredits = document.getElementById('ending-credits');
+    const btnSkipCutscene = document.getElementById('btn-skip-cutscene');
+    const endingActions = document.getElementById('ending-actions');
+    const btnPlayExtra = document.getElementById('btn-play-extra');
+    const MAIN_STORY_LAST_IDX = LEVELS.findIndex(l => l.id === '07-vigils');
+    const EXTRA_NOCTURNE_IDX = LEVELS.findIndex(l => l.id === '08-nocturne');
+
+    optReduced.checked = opts.reducedMotion;
+    optDebug.checked = opts.debug;
+    debugHud.style.display = opts.debug ? 'block' : 'none';
+
+    const sound = new CathedralBeatEngine();
+    const renderer = new Cathedral3DRenderer(canvas);
+
+    let levelIndex = 0;
+    let state = createSim(LEVELS[0], undefined, opts.dayDuration);
+    let replayDriver = null;
+    let inAttract = !params.get('level');
+    let cutscene = null; // null | { type: 'intro' | 'fail' | 'ending', time: number, broke?: boolean }
+    let fade = 1.0;
+
+    function fireEasterEggJump() {
+      if (cutscene) return;
+      sound.init();
+      if (triggerStatueJump(state)) {
+        sound.playJump();
+        renderer.spawnBurst3D(state.x - 8.0, 0.4, state.y, 7, 24, 1.8);
+      }
+    }
+
+    secretBrickBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      fireEasterEggJump();
+    });
+
+    btnCam.addEventListener('click', e => {
+      e.stopPropagation();
+      btnCam.blur();
+      const name = renderer.cycleCameraPreset();
+      btnCam.textContent = `Cam: ${name}`;
+    });
+
+    function loadLevel(idx, tOverride, replayTicks) {
+      levelIndex = ((idx % LEVELS.length) + LEVELS.length) % LEVELS.length;
+      const lvl = LEVELS[levelIndex];
+      state = createSim(lvl, tOverride, opts.dayDuration);
+      replayDriver = replayTicks ? new ReplayDriver(replayTicks) : null;
+      sunsetBanner.classList.remove('visible');
+      renderer.resetCamera();
+      renderer.setLevel(lvl);
+      levelPill.textContent = lvl.name;
+
+      // Switch celestial sundial arc between Sun and Silver Moon
+      const isMoon = Boolean(lvl.moonlit);
+      sunArcSvg.classList.toggle('moonlit', isMoon);
+      sunGlow.setAttribute('fill', isMoon ? 'url(#moonGlow)' : 'url(#sunGlow)');
+      sunTrack.setAttribute('stroke', isMoon ? 'url(#moonArcGrad)' : 'url(#arcGrad)');
+
+      renderLevelList();
+    }
+
+    function setCaption(text) {
+      if (!text) {
+        cutsceneCaption.classList.remove('visible');
+      } else {
+        cutsceneCaption.textContent = text;
+        cutsceneCaption.classList.add('visible');
+      }
+    }
+
+    function startIntroCutscene() {
+      inAttract = false;
+      replayDriver = null;
+      titleOverlay.classList.add('hidden');
+      sound.init();
+      state = createSim(INTRO_LEVEL, 0.18);
+      state.x = 6.2; state.y = 3.4; state.facing = 1; state.yaw = Math.PI * 0.5;
+      state.underLight = lightAt(INTRO_LEVEL, state.x, state.y, state.t);
+      renderer.resetCamera();
+      renderer.setLevel(INTRO_LEVEL);
+      cutscene = { type: 'intro', time: 0 };
+      levelPill.textContent = 'Prologue';
+      cutsceneUI.classList.add('active');
+      endingCredits.classList.remove('visible');
+      endingActions.classList.remove('visible');
+      btnSkipCutscene.style.display = 'block';
+      setCaption('At midday, the cathedral blazed with light—so she wandered far from her window…');
+    }
+
+    function finishIntroCutscene() {
+      cutscene = null;
+      cutsceneUI.classList.remove('active');
+      endingCredits.classList.remove('visible');
+      setCaption('');
+      loadLevel(0);
+    }
+
+    // Dramatic 3D Breaking Cutscene when failing a level at sunset or moonset
+    function startFailBreakCutscene() {
+      cutscene = { type: 'fail', time: 0, broke: false };
+      cutsceneUI.classList.add('active');
+      endingCredits.classList.remove('visible');
+      endingActions.classList.remove('visible');
+      btnSkipCutscene.style.display = 'block';
+      sunsetBanner.classList.remove('visible');
+      setCaption(state.level.moonlit ? 'The last moonbeam fades…' : 'The last ray fades…');
+      sound.playSunset();
+    }
+
+    function finishFailBreakCutscene() {
+      cutscene = null;
+      cutsceneUI.classList.remove('active');
+      setCaption('');
+      loadLevel(levelIndex);
+    }
+
+    function startEndingCutscene(isExtraBonus = false) {
+      inAttract = false;
+      replayDriver = null;
+      const targetIdx = isExtraBonus ? EXTRA_NOCTURNE_IDX : MAIN_STORY_LAST_IDX;
+      loadLevel(targetIdx, isExtraBonus ? 0.45 : 0.28);
+      state.inRoundel = true;
+      state.roundelGlow = 1.0;
+      state.color = LEVELS[targetIdx].goal.mask;
+      cutscene = { type: 'ending', time: 0, isExtraBonus };
+      levelPill.textContent = isExtraBonus ? 'Moonlit Encore' : 'Homecoming';
+      cutsceneUI.classList.add('active');
+      btnSkipCutscene.style.display = 'none';
+      endingCredits.classList.remove('visible');
+      endingActions.classList.remove('visible');
+      btnPlayExtra.style.display = isExtraBonus ? 'none' : 'inline-block';
+      setCaption(isExtraBonus
+        ? 'Even beneath the silver moon, her stained glass shines.'
+        : 'Back inside the great window, before the sun could set.');
+      sound.playWin();
+    }
+
+    function enterGame(idx = 0) {
+      cutscene = null;
+      cutsceneUI.classList.remove('active');
+      endingCredits.classList.remove('visible');
+      inAttract = false;
+      titleOverlay.classList.add('hidden');
+      sound.init();
+      loadLevel(idx);
+    }
+
+    const titleHoursEl = document.getElementById('title-hours');
+    LEVELS.forEach((lvl, idx) => {
+      const b = document.createElement('button');
+      b.className = 'hour-chip' + (lvl.extra ? ' extra' : '');
+      b.textContent = lvl.name;
+      b.onclick = () => enterGame(idx);
+      titleHoursEl.appendChild(b);
+    });
+    document.getElementById('btn-enter').onclick = () => startIntroCutscene();
+    document.getElementById('btn-skip-intro').onclick = () => enterGame(0);
+    document.getElementById('btn-watch-intro').onclick = () => { closeAllModals(); startIntroCutscene(); };
+    btnSkipCutscene.onclick = () => {
+      if (!cutscene) return;
+      if (cutscene.type === 'intro') finishIntroCutscene();
+      else if (cutscene.type === 'fail') finishFailBreakCutscene();
+    };
+    document.getElementById('btn-play-again').onclick = () => startIntroCutscene();
+    btnPlayExtra.onclick = () => enterGame(EXTRA_NOCTURNE_IDX);
+    document.getElementById('btn-back-title').onclick = () => {
+      cutscene = null;
+      cutsceneUI.classList.remove('active');
+      inAttract = true;
+      titleOverlay.classList.remove('hidden');
+      const attractSol = solveLevelBFS(LEVELS[0], opts.dayDuration);
+      loadLevel(0, undefined, attractSol.solvable ? attractSol.ticks : null);
+    };
+
+    window.addEventListener('keydown', e => {
+      if (cutscene && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) {
+        if (cutscene.type === 'intro') { e.preventDefault(); finishIntroCutscene(); }
+        else if (cutscene.type === 'fail') { e.preventDefault(); finishFailBreakCutscene(); }
+      }
+    });
+
+    const levelListEl = document.getElementById('level-list');
+    function renderLevelList() {
+      levelListEl.innerHTML = '';
+      LEVELS.forEach((lvl, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'level-item' + (idx === levelIndex ? ' current' : '') + (lvl.extra ? ' extra' : '');
+        const tag = idx === levelIndex ? 'Playing' : (lvl.extra ? 'Extra' : 'Play');
+        btn.innerHTML = `<span><strong>${lvl.name}</strong><br><small>${lvl.desc}</small></span><span>${tag}</span>`;
+        btn.onclick = () => { enterGame(idx); closeAllModals(); };
+        levelListEl.appendChild(btn);
+      });
+    }
+
+    function runReferenceTests() {
+      let passed = 0;
+      const lines = TEST_VECTORS.map(([id, x, y, t, expected]) => {
+        const lvl = LEVELS.find(l => l.id === id);
+        const got = lightAt(lvl, x, y, t);
+        const ok = got === expected;
+        if (ok) passed++;
+        return `<div class="${ok ? 'pass' : 'fail-txt'}">${ok ? 'PASS' : 'FAIL'} ${id} (${x}, ${y}, t=${t}) -> ${got} (expected ${expected})</div>`;
+      });
+      const sumEl = document.getElementById('test-summary');
+      sumEl.textContent = `${passed} / ${TEST_VECTORS.length} reference lightAt vectors passed`;
+      sumEl.className = 'test-summary' + (passed === TEST_VECTORS.length ? '' : ' fail');
+      document.getElementById('test-list').innerHTML = lines.join('');
+    }
+
+    document.getElementById('btn-run-solver').onclick = () => {
+      const box = document.getElementById('solver-results');
+      box.innerHTML = 'Solving all 8 symmetric levels with auto-sun BFS…';
+      setTimeout(() => {
+        box.innerHTML = '';
+        LEVELS.forEach((lvl, idx) => {
+          const res = solveLevelBFS(lvl, opts.dayDuration);
+          const row = document.createElement('div');
+          row.className = 'solver-row';
+          row.innerHTML = `<span><strong>${lvl.name}</strong> — <span class="${res.solvable ? 'pass' : 'fail-txt'}">${res.solvable ? res.seconds.toFixed(2) + 's' : 'Unsolvable'}</span> (${res.ticks.length} ticks)</span>`;
+          const playBtn = document.createElement('button');
+          playBtn.className = 'mini-btn';
+          playBtn.textContent = 'Watch Replay';
+          playBtn.onclick = () => {
+            cutscene = null;
+            cutsceneUI.classList.remove('active');
+            inAttract = false;
+            titleOverlay.classList.add('hidden');
+            sound.init();
+            loadLevel(idx, undefined, res.ticks);
+            closeAllModals();
+          };
+          row.appendChild(playBtn);
+          box.appendChild(row);
+        });
+      }, 30);
+    };
+
+    const modals = ['modal-levels', 'modal-settings', 'modal-tests'];
+    function closeAllModals() { modals.forEach(id => document.getElementById(id).classList.remove('open')); }
+    function openModal(id) {
+      closeAllModals();
+      if (id === 'modal-tests') runReferenceTests();
+      document.getElementById(id).classList.add('open');
+    }
+
+    document.getElementById('btn-levels').onclick = () => openModal('modal-levels');
+    document.getElementById('btn-settings').onclick = () => openModal('modal-settings');
+    document.getElementById('btn-tests').onclick = () => openModal('modal-tests');
+    document.getElementById('btn-restart').onclick = () => {
+      cutscene = null;
+      cutsceneUI.classList.remove('active');
+      endingCredits.classList.remove('visible');
+      inAttract = false;
+      loadLevel(levelIndex);
+    };
+
+    function toggleMute(val) {
+      opts.muted = val;
+      sound.setMuted(val);
+      btnMute.textContent = val ? 'Muted' : 'Music';
+      btnMute.classList.toggle('active', val);
+    }
+    btnMute.onclick = e => {
+      e.stopPropagation();
+      btnMute.blur();
+      const nextMuted = !opts.muted;
+      toggleMute(nextMuted);
+      if (!nextMuted) sound.init();
+    };
+    optSunPace.onchange = () => {
+      opts.dayDuration = Number(optSunPace.value);
+      if (!cutscene) {
+        if (inAttract) {
+          const attractSol = solveLevelBFS(LEVELS[0], opts.dayDuration);
+          loadLevel(0, undefined, attractSol.solvable ? attractSol.ticks : null);
+        } else {
+          loadLevel(levelIndex);
+        }
+      }
+    };
+    optBold.onchange = () => { opts.boldMotifs = optBold.checked; };
+    optReduced.onchange = () => { opts.reducedMotion = optReduced.checked; };
+    optDebug.onchange = () => {
+      opts.debug = optDebug.checked;
+      debugHud.style.display = opts.debug ? 'block' : 'none';
+    };
+
+    document.querySelectorAll('[data-close]').forEach(el => { el.onclick = closeAllModals; });
+    document.querySelectorAll('.modal-backdrop').forEach(el => {
+      el.onclick = e => { if (e.target === el) closeAllModals(); };
+    });
+
+    const input = new InputController(stageEl, canvas, touchBarEl, {
+      onRestart: () => { if (!inAttract) { cutscene = null; cutsceneUI.classList.remove('active'); loadLevel(levelIndex); } },
+      onFirstInput: () => {
+        if (!inAttract) {
+          sound.init();
+          hintEl.classList.add('faded');
+        }
+      },
+      onOrbit: (dx, dy) => {
+        if (cutscene && cutscene.type === 'fail') return;
+        renderer.cam.targetYaw = clamp(renderer.cam.targetYaw - dx * 0.0055, -0.58, 0.58);
+        renderer.cam.targetPitch = clamp(renderer.cam.targetPitch + dy * 0.0045, 0.24, 0.92);
+      },
+      onZoom: (deltaY) => {
+        if (cutscene && cutscene.type === 'fail') return;
+        renderer.cam.targetDist = clamp(renderer.cam.targetDist + deltaY * 0.008, 12.2, 21.5);
+      },
+      onResetCam: () => renderer.resetCamera(),
+      onStageClick: (ndcX, ndcY) => {
+        const hit = renderer.pickStageClick(ndcX, ndcY, state.level);
+        if (hit && hit.type === 'brick') fireEasterEggJump();
+        return hit;
+      },
+    });
+
+    let resScale = 1.0, smoothMs = 16.6, lastResizeCheck = 0;
+    function syncSize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.resize(
+        Math.max(480, Math.round(rect.width * dpr * resScale)),
+        Math.max(270, Math.round(rect.height * dpr * resScale))
+      );
+    }
+    window.addEventListener('resize', syncSize);
+
+    const reqLvl = params.get('level');
+    const reqT = params.get('t') !== null ? Number(params.get('t')) : undefined;
+    if (reqLvl) {
+      titleOverlay.classList.add('hidden');
+      const idx = Math.max(0, LEVELS.findIndex(l => l.id === reqLvl));
+      loadLevel(idx, reqT);
+    } else {
+      const attractSol = solveLevelBFS(LEVELS[0], opts.dayDuration);
+      loadLevel(0, undefined, attractSol.solvable ? attractSol.ticks : null);
+    }
+    syncSize();
+
+    let lastNow = performance.now();
+    let acc = 0;
+
+    function loop(now) {
+      const frameMs = now - lastNow;
+      lastNow = now;
+      const dtSec = Math.min(frameMs / 1000, 0.05);
+      smoothMs = smoothMs * 0.92 + Math.min(frameMs, 100) * 0.08;
+
+      if (now - lastResizeCheck > 900) {
+        lastResizeCheck = now;
+        if (smoothMs > 20.5 && resScale > 0.65) { resScale = Math.max(0.65, resScale - 0.1); syncSize(); }
+        else if (smoothMs < 14.5 && resScale < 1.0) { resScale = Math.min(1.0, resScale + 0.05); syncSize(); }
+      }
+
+      acc += Math.min(frameMs / 1000, 0.1);
+      while (acc >= SIM_DT) {
+        if (cutscene) {
+          cutscene.time += SIM_DT;
+          if (cutscene.type === 'intro') {
+            const ct = cutscene.time;
+            if (ct < 4.8) {
+              const p = ct / 4.8;
+              state.x = 6.2 + (13.5 - 6.2) * p;
+              state.y = 3.4 + (4.5 - 3.4) * p;
+              state.facing = 1;
+              state.yaw = Math.atan2(7.3, 1.1);
+              state.moving = true;
+              state.walkPhase += SIM_DT * 6.0;
+              state.t = 0.18 + 0.04 * p;
+              state.roundelGlow = 0;
+            } else if (ct < 8.4) {
+              const p = (ct - 4.8) / 3.6;
+              state.x = 13.5; state.y = 4.5; state.moving = false;
+              state.t = 0.22 + (0.94 - 0.22) * (p * p * (3 - 2 * p));
+              state.roundelGlow = 0;
+              if (ct > 5.0) setCaption('…until the sun began to set, and shadows closed in behind her.');
+            } else if (ct < 11.6) {
+              state.x = 13.5; state.y = 4.5;
+              state.facing = -1;
+              state.yaw = -Math.PI * 0.55;
+              state.moving = false;
+              state.t = 0.94;
+              state.roundelGlow = 0.28 + 0.22 * Math.sin((ct - 8.4) * 4.5);
+              setCaption('Before dusk falls, she must find her way home.');
+            } else {
+              finishIntroCutscene();
+            }
+            if (cutscene) state.underLight = lightAt(state.level, state.x, state.y, state.t);
+          } else if (cutscene.type === 'fail') {
+            const ct = cutscene.time;
+            if (ct < 1.05) {
+              // Cracks rapidly spread across the crystal statue before shattering
+              state.dangerTime = GRACE_TIME * clamp(ct / 0.95, 0, 1);
+              if (Math.abs(ct - 0.35) < SIM_DT || Math.abs(ct - 0.72) < SIM_DT) sound.playCrack(false);
+            } else if (!cutscene.broke) {
+              cutscene.broke = true;
+              renderer.statue.launchFailBreak(state);
+              renderer.spawnBurst3D(state.x - 8.0, 0.55, state.y, state.color, 52, 2.8);
+              sound.playCrack(true);
+              setCaption('…and the glass gives way.');
+            } else if (ct > 2.6 && ct < 4.1) {
+              setCaption(state.level.moonlit
+                ? 'A new moon calls the shards back together.'
+                : 'A new dawn calls the shards back together.');
+            } else if (ct >= 4.2) {
+              finishFailBreakCutscene();
+            }
+          } else if (cutscene.type === 'ending') {
+            const ct = cutscene.time;
+            state.t = 0.22 + 0.56 * (0.5 - 0.5 * Math.cos(ct * 0.38));
+            state.roundelGlow = 0.92 + 0.12 * Math.sin(ct * 2.2);
+            if (ct > 2.8) {
+              setCaption(cutscene.isExtraBonus ? 'A secret moonlit encore complete.' : 'Home before sunset.');
+              endingCredits.classList.add('visible');
+              endingActions.classList.add('visible');
+            }
+          }
+        } else {
+          const liveCmd = input.sample();
+          if (liveCmd.camPan !== 0) {
+            renderer.cam.targetYaw = clamp(renderer.cam.targetYaw + liveCmd.camPan * SIM_DT * 0.85, -0.62, 0.62);
+          }
+          const cmd = replayDriver ? replayDriver.next() : (inAttract ? { vx: 0, vy: 0, useKiln: false } : liveCmd);
+          stepSim(state, cmd);
+
+          if (!inAttract) {
+            if (state.justKilned) {
+              sound.playKiln();
+              renderer.spawnBurst3D(state.x - 8.0, 0.35, state.y, state.color, 28, 1.8);
+            }
+            if (state.justJumped) {
+              sound.playJump();
+              renderer.spawnBurst3D(state.x - 8.0, 0.35, state.y, 7, 22, 1.6);
+            }
+            if (state.justShattered) {
+              sound.playCrack(true);
+              renderer.spawnBurst3D(state.shatterOrigin.x - 8.0, 0.45, state.shatterOrigin.y, state.color, 36, 2.3);
+            }
+            if (state.justWon) {
+              sound.playWin();
+              renderer.spawnBurst3D(state.winOrigin.x - 8.0, 0.5, state.winOrigin.y, state.color, 46, 2.7);
+            }
+            if (state.justSunset) {
+              startFailBreakCutscene();
+            }
+            if (state.dangerTime > 0.05 && !state.wasDanger) {
+              state.wasDanger = true;
+              sound.playCrack(false);
+            }
+          } else if (state.sunsetFailed && state.sunsetTime >= 1.2) {
+            const attractSol = solveLevelBFS(LEVELS[0], opts.dayDuration);
+            loadLevel(0, undefined, attractSol.solvable ? attractSol.ticks : null);
+          }
+
+          if (state.won && state.winTime >= WIN_DURATION) {
+            if (inAttract) {
+              const attractSol = solveLevelBFS(LEVELS[0], opts.dayDuration);
+              loadLevel(0, undefined, attractSol.solvable ? attractSol.ticks : null);
+            } else if (levelIndex === MAIN_STORY_LAST_IDX) {
+              startEndingCutscene(false);
+            } else if (LEVELS[levelIndex].extra) {
+              startEndingCutscene(true);
+            } else {
+              loadLevel(levelIndex + 1);
+            }
+          }
+        }
+        acc -= SIM_DT;
+      }
+
+      sound.setLightMask(state.underLight);
+
+      const [sx, sy] = sunArcPoint(state.t);
+      sunOrb.setAttribute('cx', sx.toFixed(3)); sunOrb.setAttribute('cy', sy.toFixed(3));
+      sunGlow.setAttribute('cx', sx.toFixed(3)); sunGlow.setAttribute('cy', sy.toFixed(3));
+      sunArcSvg.classList.toggle('urgent', !cutscene && !state.won && state.t > 0.80);
+
+      fade = (cutscene && cutscene.type === 'intro' && cutscene.time > 10.9)
+        ? clamp(1.0 - (cutscene.time - 10.9) / 0.7, 0, 1)
+        : (cutscene && cutscene.type === 'fail' && cutscene.time > 3.55)
+          ? clamp(1.0 - (cutscene.time - 3.55) / 0.65, 0, 1)
+          : (state.won ? clamp(1.0 - (state.winTime - 3.35) / 0.65, 0, 1) : 1.0);
+
+      renderer.draw(state, opts, now * 0.001, dtSec, fade, cutscene);
+
+      if (opts.debug) {
+        debugHud.textContent =
+          `${state.level.id} [3D]  t=${state.t.toFixed(3)} (auto ${opts.dayDuration}s)\n` +
+          `pos=(${state.x.toFixed(2)}, ${state.y.toFixed(2)})  col=${state.color} light=${state.underLight}\n` +
+          `${smoothMs.toFixed(1)} ms (${Math.round(1000 / Math.max(1, smoothMs))} fps)  ${renderer.w}x${renderer.h}`;
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  };
+  </script>
+</body>
+</html>

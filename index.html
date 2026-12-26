@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Leadlight 3D</title>
+  <meta name="theme-color" content="#040509" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="css/fonts.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/hud.css" />
+  <link rel="stylesheet" href="css/overlays.css" />
+  <link rel="stylesheet" href="css/tale.css" />
+  <link rel="stylesheet" href="css/modals.css" />
+  <link rel="stylesheet" href="css/touch.css" />
+</head>
+<body data-mode="title">
+  <div id="app">
+    <header id="hud">
+      <div id="level-card">
+        <div id="level-name">I · Lauds</div>
+        <div id="errand"></div>
+      </div>
+      <div id="top-bar">
+        <button class="icon-btn" id="btn-cam" type="button" title="Change the view (C)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.2 9.5-6.2S21.5 12 21.5 12s-3.5 6.2-9.5 6.2S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span id="view-name">View</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="stage-wrap">
+      <canvas id="gl" aria-label="A cathedral floor lit through stained glass"></canvas>
+
+      <!-- Gothic Celestial Sundial Arc SVG (Automatic Sun / Moon) -->
+      <svg id="sun-arc" viewBox="0 0 16 9.15" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+        <defs>
+          <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#FFEFD0" stop-opacity="1" />
+            <stop offset="38%" stop-color="#FFB01F" stop-opacity="0.78" />
+            <stop offset="100%" stop-color="#FF6B1F" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#F2F8FF" stop-opacity="1" />
+            <stop offset="40%" stop-color="#8BC4FF" stop-opacity="0.75" />
+            <stop offset="100%" stop-color="#3B6FD8" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#FFB87A" stop-opacity="0.45" />
+            <stop offset="50%" stop-color="#FFEFD0" stop-opacity="0.55" />
+            <stop offset="100%" stop-color="#D43B2A" stop-opacity="0.55" />
+          </linearGradient>
+          <linearGradient id="moonArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#88B4F2" stop-opacity="0.45" />
+            <stop offset="50%" stop-color="#EAF4FF" stop-opacity="0.65" />
+            <stop offset="100%" stop-color="#5870C8" stop-opacity="0.52" />
+          </linearGradient>
+        </defs>
+        <path
+          id="sun-track"
+          d="M 3.4 1.55 Q 8.0 0.1 12.6 1.55"
+          fill="none"
+          stroke="url(#arcGrad)"
+          stroke-width="0.045"
+          stroke-dasharray="0.16 0.14"
+        />
+        <circle cx="3.4" cy="1.55" r="0.08" fill="rgba(255,210,155,0.55)" />
+        <circle cx="5.7" cy="1.006" r="0.045" fill="rgba(255,235,195,0.35)" />
+        <circle cx="8.0" cy="0.825" r="0.065" fill="rgba(255,239,208,0.5)" />
+        <circle cx="10.3" cy="1.006" r="0.045" fill="rgba(255,215,165,0.35)" />
+        <circle cx="12.6" cy="1.55" r="0.08" fill="rgba(220,75,55,0.65)" />
+        <circle id="sun-glow" cx="8" cy="0.66" r="0.72" fill="url(#sunGlow)" />
+        <circle id="sun-orb" cx="8" cy="0.66" r="0.20" fill="#FFEFD0" stroke="#7A561E" stroke-width="0.045" />
+      </svg>
+
+      <!-- Secret last stone brick in the bottom-right corner -->
+      <button id="secret-brick" type="button" tabindex="-1" aria-label="Corner stone brick"></button>
+      <div id="debug-hud"></div>
+    </div>
+
+    <!-- The one place where the game speaks during play -->
+    <div id="note-slot"><div id="note" role="status" aria-live="polite"></div></div>
+
+    <!-- Thumb area under the picture on upright phones -->
+    <div id="touch-bar"><div id="touch-bar-label">Drag here to walk</div></div>
+    <div id="stick-visual" aria-hidden="true"><div id="stick-knob"></div></div>
+  </div>
+
+  <!-- On the title screen and during play -->
+  <button class="icon-btn" id="btn-menu" type="button" aria-haspopup="dialog" title="Menu (Esc)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg><span>Menu</span>
+  </button>
+
+  <!-- The tale: a page of vellum under the picture -->
+  <section id="tale-ui" aria-label="The tale of the girl and the light">
+    <div class="vellum">
+      <p id="tale-text" aria-live="polite"></p>
+      <div class="vellum-foot">
+        <button type="button" id="tale-back">Back</button>
+        <span id="tale-count"></span>
+        <button type="button" id="tale-next">Next</button>
+      </div>
+      <div id="tale-time" aria-hidden="true"></div>
+    </div>
+    <button class="secondary-btn" id="tale-skip" type="button">Skip the tale</button>
+  </section>
+
+  <!-- Sunset and ending scenes -->
+  <div id="cutscene-ui">
+    <div id="cutscene-caption" aria-live="polite"></div>
+    <div id="ending-credits">Developed by Vittorio Perassi and Carlo Perassi</div>
+    <div id="ending-actions">
+      <button class="enter-btn" id="btn-back-title" type="button">Title screen</button>
+      <button class="secondary-btn" id="btn-play-extra" type="button">Extra: moonlit hall</button>
+      <button class="secondary-btn" id="btn-play-again" type="button">Play from the start</button>
+    </div>
+    <button id="btn-skip-cutscene" class="secondary-btn" type="button">Skip</button>
+  </div>
+
+  <!-- Title screen -->
+  <main id="title-overlay">
+    <div class="title-card">
+      <h1>Leadlight</h1>
+      <p class="subtitle">The tale of the girl and the light</p>
+      <p class="pitch">Walk in your own colour. Be home before the sun sets.</p>
+      <div class="title-actions">
+        <button class="enter-btn" id="btn-enter" type="button">Begin</button>
+        <button class="secondary-btn" id="btn-skip-intro" type="button">Skip the tale</button>
+      </div>
+      <h2 class="rule">The hours</h2>
+      <div class="title-hours" id="title-hours" role="group" aria-label="Choose an hour"></div>
+      <div class="credits-line">Developed by Vittorio Perassi and Carlo Perassi</div>
+    </div>
+  </main>
+
+  <dialog class="modal drawer" id="modal-menu" aria-labelledby="h-menu">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h2 id="h-menu">Leadlight</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close the menu">&times;</button>
+      </div>
+      <p class="modal-text in-play">The sun is standing still.</p>
+      <nav class="menu" aria-label="Menu">
+        <button class="in-play lead" type="button" data-close id="btn-resume">Resume</button>
+        <button class="in-play" type="button" id="btn-pause-restart">Begin the day again<kbd>R</kbd></button>
+        <button type="button" id="btn-levels">Choose an hour</button>
+        <button type="button" id="btn-how">How to play</button>
+        <button type="button" id="btn-tale">The tale</button>
+        <button type="button" id="btn-settings">Settings</button>
+        <button type="button" id="btn-mute" aria-pressed="false"><span id="mute-label">Sound is on</span><kbd>M</kbd></button>
+        <button type="button" id="btn-full">Full screen<kbd>F</kbd></button>
+        <button type="button" id="btn-credits">Credits</button>
+        <button class="in-play" type="button" id="btn-pause-title">Title screen</button>
+      </nav>
+      <fieldset class="views">
+        <legend>View<kbd>C</kbd></legend>
+        <div id="view-choice"></div>
+      </fieldset>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="modal-how" aria-labelledby="h-how">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h2 id="h-how">How to play</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <ul class="rules" id="how-rules"></ul>
+      <h3>Colours that meet</h3>
+      <ul class="mixes" id="how-mixes"></ul>
+      <h3>Controls</h3>
+      <dl class="keys">
+        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dt><dd>Walk. On a phone, drag.</dd>
+        <dt><kbd>Q</kbd><kbd>E</kbd> or drag</dt><dd>Turn the view, or her head</dd>
+        <dt><kbd>Space</kbd></dt><dd>Take the colour of a kiln</dd>
+        <dt><kbd>C</kbd></dt><dd>Next view</dd>
+        <dt><kbd>V</kbd></dt><dd>Through her eyes, and back</dd>
+        <dt><kbd>R</kbd></dt><dd>Begin the day again</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Menu</dd>
+      </dl>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="modal-credits" aria-labelledby="h-credits">
+    <div class="modal-body prose">
+      <div class="modal-header">
+        <h2 id="h-credits">Credits</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <p>Developed by Vittorio Perassi and Carlo Perassi.</p>
+      <p>The hall, the glass and the girl are drawn by the program itself. The music is an original tune in the form of an estampie, a medieval dance, for harp, recorder, vielle and frame drum.</p>
+      <p>Typefaces: Grenze Gotisch by Omnibus-Type and Almendra by Ana Sanfelippo, both under the SIL Open Font License. 3D drawing: Three.js, under the MIT licence.</p>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="modal-levels" aria-labelledby="h-levels">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h2 id="h-levels">The hours</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <div class="level-list" id="level-list"></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="modal-settings" aria-labelledby="h-settings">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h2 id="h-settings">Settings</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <label class="setting-row">
+        <span>Length of the day<small>Changing it begins the day again</small></span>
+        <select id="opt-sun-pace">
+          <option value="36">Relaxed, 36 s</option>
+          <option value="28" selected>Normal, 28 s</option>
+          <option value="21">Brisk, 21 s</option>
+        </select>
+      </label>
+      <label class="setting-row">
+        <span>Music</span>
+        <input type="range" id="opt-music" min="0" max="100" step="5" />
+      </label>
+      <label class="setting-row">
+        <span>Effects</span>
+        <input type="range" id="opt-effects" min="0" max="100" step="5" />
+      </label>
+      <label class="setting-row">
+        <span>Look speed<small>Behind her and through her eyes</small></span>
+        <input type="range" id="opt-look" min="40" max="220" step="10" />
+      </label>
+      <label class="setting-row">
+        <span>Picture<small>Automatic lowers the detail when frames run late</small></span>
+        <select id="opt-quality">
+          <option value="auto">Automatic</option>
+          <option value="high">Full detail</option>
+          <option value="low">Fast</option>
+        </select>
+      </label>
+      <label class="setting-row">
+        <span>Patterns on coloured light<small>Chevrons for red, dots for green, waves for blue, with crisp edges</small></span>
+        <input type="checkbox" id="opt-bold-motifs" />
+      </label>
+      <label class="setting-row">
+        <span>Reduced motion<small>Still candles, no head movement, pages turn only when you ask</small></span>
+        <input type="checkbox" id="opt-reduced-motion" />
+      </label>
+      <details class="advanced">
+        <summary>For developers</summary>
+        <label class="setting-row">
+          <span>Exact light edges and frame rate</span>
+          <input type="checkbox" id="opt-debug" />
+        </label>
+        <div class="setting-row">
+          <span>Rule checks and solver</span>
+          <button class="mini-btn" id="btn-tests" type="button">Open</button>
+        </div>
+      </details>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="modal-tests" aria-labelledby="h-tests">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h2 id="h-tests">Rule checks and solver</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <div id="test-summary" class="test-summary">Running…</div>
+      <div id="test-list" class="test-list" tabindex="0"></div>
+      <div class="solver-box">
+        <div class="solver-head">
+          <strong>Shortest safe walk</strong>
+          <button class="mini-btn" id="btn-run-solver" type="button">Solve all 8 hours</button>
+        </div>
+        <div id="solver-results">Solve them to see the shortest times and watch the walks.</div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Plain scripts in dependency order, not modules: modules do not load from file:// -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/game/rules.js"></script>
+  <script src="js/game/levels.js"></script>
+  <script src="js/game/sim.js"></script>
+  <script src="js/game/solver.js"></script>
+  <script src="js/game/light-watch.js"></script>
+  <script src="js/audio/soundtrack.js"></script>
+  <script src="js/render/shaders/common.glsl.js"></script>
+  <script src="js/render/shaders/bake.glsl.js"></script>
+  <script src="js/render/shaders/surface.glsl.js"></script>
+  <script src="js/render/shaders/figure.glsl.js"></script>
+  <script src="js/render/shaders/floor.glsl.js"></script>
+  <script src="js/render/shaders/glass.glsl.js"></script>
+  <script src="js/render/shaders/post.glsl.js"></script>
+  <script src="js/render/bake.js"></script>
+  <script src="js/render/materials.js"></script>
+  <script src="js/render/geometry.js"></script>
+  <script src="js/render/cathedral.js"></script>
+  <script src="js/render/level-set.js"></script>
+  <script src="js/render/sculpt.js"></script>
+  <script src="js/render/figure.js"></script>
+  <script src="js/render/statue.js"></script>
+  <script src="js/render/particles.js"></script>
+  <script src="js/render/post.js"></script>
+  <script src="js/render/camera.js"></script>
+  <script src="js/render/renderer.js"></script>
+  <script src="js/story/tale.js"></script>
+  <script src="js/ui/progress.js"></script>
+  <script src="js/ui/hud.js"></script>
+  <script src="js/ui/input.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

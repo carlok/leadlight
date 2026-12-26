@@ -1,0 +1,7 @@
+/* Grenze Gotisch, a blackletter that can still be read, for headings; Almendra, a
+ * calligrapher's hand, for everything else. Until they arrive, or without a
+ * connection, a local face stands in. */
+@font-face { font-family: "Grenze Gotisch"; font-weight: 400; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontsource/grenze-gotisch@5.3.0/files/grenze-gotisch-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Grenze Gotisch"; font-weight: 600; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontsource/grenze-gotisch@5.3.0/files/grenze-gotisch-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Almendra"; font-weight: 400; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontsource/almendra@5.3.0/files/almendra-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Almendra"; font-weight: 700; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontsource/almendra@5.3.0/files/almendra-latin-700-normal.woff2") format("woff2"); }
