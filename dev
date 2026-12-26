@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Everything runs in Podman. Nothing is installed on the host.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+NODE_IMAGE=docker.io/library/node:26.15.1-trixie-slim
+PW_IMAGE=mcr.microsoft.com/playwright:v1.66.1-noble # Must match @playwright/test.
+VOLUME=leadlight-node-modules
+PORT="${PORT:-5173}"
+BIND="${BIND:-127.0.0.1}" # BIND=0.0.0.0 ./dev start lets a phone on your network connect.
+
+run() { # run <image> [podman options] -- command...
+  local image=$1; shift
+  local opts=()
+  while [[ $1 != -- ]]; do opts+=("$1"); shift; done
+  shift
+  podman run --rm --init -v "$PWD":/app -v "$VOLUME":/app/node_modules -w /app \
+    ${opts[@]+"${opts[@]}"} "$image" "$@"
+}
+
+deps() { # Reinstall only when the manifest or lockfile changed.
+  run "$NODE_IMAGE" -- sh -c '
+    want=$(cat package.json package-lock.json 2>/dev/null | sha256sum)
+    [ "$want" = "$(cat node_modules/.leadlight-stamp 2>/dev/null)" ] && exit 0
+    if [ -f package-lock.json ]; then npm ci; else npm install; fi
+    cat package.json package-lock.json | sha256sum > node_modules/.leadlight-stamp'
+}
+
+usage() {
+  cat <<'EOF'
+Usage: ./dev <command>
+  start    dev server on http://localhost:5173 (PORT=, BIND=0.0.0.0 for a phone)
+  test     type check, unit tests, solver, ablations, replays
+  solve    solve every level (--write saves the replays)
+  art      render the figure atlas (milestone 4)
+  shots    build, then browser checks and screenshots into shots/
+  build    static site into dist/
+EOF
+}
+
+cmd="${1:-}"; [[ $# -gt 0 ]] && shift
+case "$cmd" in
+  start)
+    deps
+    echo "Leadlight: http://localhost:$PORT"
+    tty=(); [[ -t 0 && -t 1 ]] && tty=(-it)
+    run "$NODE_IMAGE" ${tty[@]+"${tty[@]}"} -p "$BIND:$PORT:5173" -- node_modules/.bin/vite "$@" ;;
+  test)  deps; run "$NODE_IMAGE" -- sh -c '
+    node_modules/.bin/tsc --noEmit & types=$!
+    node_modules/.bin/vitest run "$@"; units=$?
+    wait $types && [ $units = 0 ]' sh "$@" ;;
+  solve) deps; run "$NODE_IMAGE" -- node src/solver/cli.ts "$@" ;;
+  build) deps; run "$NODE_IMAGE" -- npm run --silent build ;;
+  shots) deps; run "$PW_IMAGE" --ipc=host -- sh -c 'node_modules/.bin/vite build --logLevel warn && node_modules/.bin/playwright test "$@"' sh "$@" ;;
+  art)   echo "The figure pipeline arrives in milestone 4." >&2; exit 1 ;;
+  *)     usage; [[ -z "$cmd" || "$cmd" == help ]] ;;
+esac

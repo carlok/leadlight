@@ -1,0 +1,23 @@
+{
+  "name": "leadlight",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "start": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "solve": "node src/solver/cli.ts",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "shots": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
