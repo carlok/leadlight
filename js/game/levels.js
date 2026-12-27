@@ -116,7 +116,7 @@ const LEVELS = [
     ]
   },
   {
-    id: "08-nocturne", name: "Extra · Nocturne", tale: "The hall is locked and the moon is up. She climbs down once more.", desc: "After hours, by moonlight",
+    id: "08-nocturne", name: "Extra · Nocturne", tale: "The hall is locked and the moon is up. She steps out of the glass once more.", desc: "After hours, by moonlight",
     teach: "The moon keeps the same rules as the sun.",
     moonlit: true,
     extra: true,

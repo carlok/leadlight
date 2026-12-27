@@ -29,30 +29,6 @@ void main() {
   gl_FragColor = vec4(min(mix(lead, lit + face, g.g), vec3(14.0)), 1.0);
 }`;
 
-/* The empty roundel: dark until she is home. */
-const ROSE_FS = `
-varying vec3 vP;
-${NOISE_GLSL}
-${LIGHT_GLSL}
-uniform vec3 uRose;       // centre x, centre height, radius
-uniform vec3 uRoseCol;
-
-void main() {
-  vec2 q = vec2(vP.x + 8.0, vP.y) - uRose.xy;
-  float r = length(q) / uRose.z, a = atan(q.y, q.x) / 6.28318 + 0.5;
-  float f = fract(a * 8.0);
-  float petal = r - (0.46 + 0.46 * abs(sin(a * 6.28318 * 4.0)));
-  float lead = min(abs(petal) * 0.7, abs(r - 0.24));
-  lead = min(lead, r > 0.24 ? min(f, 1.0 - f) * r * 0.78 : 1.0) * uRose.z;
-  float came = smoothstep(0.008, 0.018, lead);
-  float rnd = hash21(vec2(floor(a * 8.0), petal < 0.0 ? 1.0 : 2.0) + (r < 0.24 ? 9.0 : 0.0));
-  float streak = fbm(q * vec2(9.0, 4.0) + rnd * 20.0);
-  vec3 V = normalize(cameraPosition - vP);
-  vec3 on = uRoseCol * uSkyLum * (0.45 + 0.55 * rnd + 0.4 * (streak - 0.5)) * (petal < 0.0 ? 1.25 : 0.75) * uFlags.z * 1.3;
-  vec3 off = uRoseCol * 0.010 + envRadiance(vP, reflect(-V, vec3((rnd - 0.5) * 0.12, (streak - 0.5) * 0.12, 1.0)), 0.3) * 0.06;
-  gl_FragColor = vec4(min(mix(vec3(0.004), on + off, came), vec3(14.0)), 1.0);
-}`;
-
 /* Hanging screens draw twice: once multiplying what is behind them, once adding
  * the light the glass itself scatters towards us. */
 const SCREEN_FS = `

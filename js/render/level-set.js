@@ -1,7 +1,7 @@
 'use strict';
 
 /* Everything that changes from level to level: windows, the hanging screens in
- * their half-built wall, lamps, kilns and the empty roundel. */
+ * their half-built wall, lamps, kilns and her own window. */
 
 const LAMP_Y = 3.1;         // the ring of the chandeliers
 
@@ -90,16 +90,7 @@ function buildLevelSet(group, level, baked, M, shared) {
     }
   }
 
-  // Empty roundel
-  const ro = getRoundelPos(level);
-  const rose = new THREE.Mesh(new THREE.CircleGeometry(ro.r + 0.02, 48), own(litShader(ROSE_FS, shared, {
-    uRose: { value: new THREE.Vector3(ro.x, ro.z, ro.r) },
-    uRoseCol: { value: lightColor(level.goal.mask) },
-  })));
-  rose.position.set(ro.x - 8, ro.z, 0.005);
-  group.add(rose);
-  for (const [r, t, z] of [[0.05, 0.055, 0.03], [0.14, 0.060, 0.09], [0.235, 0.050, 0.05]])
-    b.add(M.dressed, new THREE.TorusGeometry(ro.r + r, t, 12, 56), ro.x - 8, ro.z, z);
+  buildHerWindow(group, b, level, M, shared, own);
 
   // Screens
   const screen = level.panels[1];

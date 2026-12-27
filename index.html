@@ -91,7 +91,7 @@
   </button>
 
   <!-- The tale: a page of vellum under the picture -->
-  <section id="tale-ui" aria-label="The tale of the girl and the light">
+  <section id="tale-ui" aria-label="The tale of the queen in the window">
     <div class="vellum">
       <p id="tale-text" aria-live="polite"></p>
       <div class="vellum-foot">
@@ -107,7 +107,7 @@
   <!-- Sunset and ending scenes -->
   <div id="cutscene-ui">
     <div id="cutscene-caption" aria-live="polite"></div>
-    <div id="ending-credits">Developed by Vittorio Perassi and Carlo Perassi</div>
+    <div id="ending-credits">Developed by <a href="https://github.com/vitthorio" target="_blank" rel="noopener">Vittorio Perassi</a> and <a href="https://github.com/carlok" target="_blank" rel="noopener">Carlo Perassi</a></div>
     <div id="ending-actions">
       <button class="enter-btn" id="btn-back-title" type="button">Title screen</button>
       <button class="secondary-btn" id="btn-play-extra" type="button">Extra: moonlit hall</button>
@@ -120,7 +120,7 @@
   <main id="title-overlay">
     <div class="title-card">
       <h1>Leadlight</h1>
-      <p class="subtitle">The tale of the girl and the light</p>
+      <p class="subtitle">The tale of the queen in the window</p>
       <p class="pitch">Walk in your own colour. Be home before the sun sets.</p>
       <div class="title-actions">
         <button class="enter-btn" id="btn-enter" type="button">Begin</button>
@@ -128,7 +128,7 @@
       </div>
       <h2 class="rule">The hours</h2>
       <div class="title-hours" id="title-hours" role="group" aria-label="Choose an hour"></div>
-      <div class="credits-line">Developed by Vittorio Perassi and Carlo Perassi</div>
+      <div class="credits-line">Developed by <a href="https://github.com/vitthorio" target="_blank" rel="noopener">Vittorio Perassi</a> and <a href="https://github.com/carlok" target="_blank" rel="noopener">Carlo Perassi</a></div>
     </div>
   </main>
 
@@ -186,8 +186,12 @@
         <h2 id="h-credits">Credits</h2>
         <button class="close-btn" type="button" data-close aria-label="Close">&times;</button>
       </div>
-      <p>Developed by Vittorio Perassi and Carlo Perassi.</p>
-      <p>The hall, the glass and the girl are drawn by the program itself. The music is an original tune in the form of an estampie, a medieval dance, for harp, recorder, vielle and frame drum.</p>
+      <p>Developed by</p>
+      <ul class="people">
+        <li><a href="https://github.com/vitthorio" target="_blank" rel="noopener"><b>Vittorio Perassi</b><span>github.com/vitthorio</span></a></li>
+        <li><a href="https://github.com/carlok" target="_blank" rel="noopener"><b>Carlo Perassi</b><span>github.com/carlok</span></a></li>
+      </ul>
+      <p>The hall and its glass are drawn by the program itself. The Queen is a 3D model made for this game, and her picture in the window is cut from it. The music is an original tune in the form of an estampie, a medieval dance, for harp, recorder, vielle and frame drum.</p>
       <p>Typefaces: Grenze Gotisch by Omnibus-Type and Almendra by Ana Sanfelippo, both under the SIL Open Font License. 3D drawing: Three.js, under the MIT licence.</p>
     </div>
   </dialog>
@@ -294,6 +298,7 @@
   <script src="js/render/shaders/common.glsl.js"></script>
   <script src="js/render/shaders/bake.glsl.js"></script>
   <script src="js/render/shaders/surface.glsl.js"></script>
+  <script src="js/render/shaders/her-window.glsl.js"></script>
   <script src="js/render/shaders/figure.glsl.js"></script>
   <script src="js/render/shaders/queen.glsl.js"></script>
   <script src="js/render/shaders/floor.glsl.js"></script>
@@ -303,6 +308,7 @@
   <script src="js/render/materials.js"></script>
   <script src="js/render/geometry.js"></script>
   <script src="js/render/cathedral.js"></script>
+  <script src="js/render/her-window.js"></script>
   <script src="js/render/level-set.js"></script>
   <script src="js/render/sculpt.js"></script>
   <script src="js/render/figure.js"></script>

@@ -8,6 +8,21 @@ const FIGURE = { FACE: 0, SKIN: 1, EYE: 2, HAIR: 3, GOWN: 4, SLEEVE: 5, LINEN: 6
 /* How light falls on her, shared by the sculpted girl and the modelled Queen.
  * Needs NOISE_GLSL, LIGHT_GLSL and uKind above it. */
 const FIGURE_SHADE_GLSL = `
+${HER_GLSL}
+uniform vec4 uGlassy;          // where the window has her feet, how much of her is still glass, light in it
+uniform vec3 uHerCol;
+
+/* Coming out of the wall she is still made of the window: the same panes and the same lead,
+ * turning to cloth and skin piece by piece, her face first. */
+vec3 asGlass(vec3 lit, vec3 P) {
+  if (uGlassy.z <= 0.0) return lit;
+  vec2 uv = herUv(P.xy - uGlassy.xy);
+  vec4 l = texture2D(tHerLead, uv);
+  float k = smoothstep(0.0, 0.10, uGlassy.z * 1.12 - (1.0 - l.b)), turn = k * (1.0 - k) * 4.0;
+  vec3 pane = herPane(uv, uHerCol) * uSkyLum * (0.65 + 0.5 * l.a) * uGlassy.w;
+  return mix(lit, mix(lit * 0.10, pane + lit * 0.22, mix(1.0, l.r, l.g)), k) + pane * turn * 0.5;
+}
+
 struct Mat { vec3 alb; float rough; float metal; float skin; vec3 emit; float sheen; };
 
 /* One light on her. Skin lets some of it round the corner, red travelling furthest. */
@@ -78,7 +93,7 @@ vec3 lightHer(vec3 P, vec3 N, vec3 G, vec3 V, vec3 T, Mat m, float ao) {
   lit += (m.skin > 0.0 ? vec3(1.18, 0.98, 0.86) : vec3(1.0)) * indirect(P, normalize(mix(N, G, 0.4)), V, dif * 1.35, F0, uKind == ${FIGURE.HAIR} ? 0.95 : mix(m.rough, 0.85, step(0.5, m.skin)), ao);
   if (m.sheen > 0.0) lit += m.alb * pow(1.0 - max(dot(N, V), 0.0), 3.0) * (uAmbUp + uAmbDown) * m.sheen * ao;
   lit += m.emit + uEmber(m, N, V);
-  return lit;
+  return asGlass(lit, P);
 }`;
 
 const FIGURE_VS = `

@@ -47,6 +47,8 @@ class CathedralRenderer {
       uShadowMat: { value: new THREE.Matrix4() }, uShadowAt: { value: new THREE.Vector3() },
       uInvRes: { value: new THREE.Vector2(1, 1) }, uMirror: { value: 0 }, uFlags: { value: new THREE.Vector4(0, 0, 0, 1) },
       uNearFade: { value: 0 },
+      tHerCol: { value: this.black }, tHerLead: { value: this.black }, uHer: { value: new THREE.Vector4() },
+      uGlassy: { value: new THREE.Vector4() }, uHerCol: { value: new THREE.Color() },
     };
     this.regionUniforms = makeRegionUniforms();
 
@@ -77,6 +79,7 @@ class CathedralRenderer {
 
     this.ladies = {};
     this.setLady(lady);
+    this.herWindow = new HerWindow(gl, this.shared);
     this.particles = new Particles(this.scene);
 
     const shadow = this.shadowRT = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.UnsignedByteType });
@@ -176,9 +179,10 @@ class CathedralRenderer {
       ? mix3([0.80, 0.92, 1.18], [0.90, 0.98, 1.22], Math.sin(Math.PI * t))
       : t < 0.4 ? mix3([1.10, 0.90, 0.78], [1.04, 1.02, 0.98], smoothstepJS(0, 0.4, t))
         : mix3([1.04, 1.02, 0.98], [1.16, 0.74, 0.60], smoothstepJS(0.5, 1, t));
-    const day = (1 - 0.38 * smoothstepJS(0.84, 1, t)) * failDim;
+    const night = state.night || 0;                    // the tale lets the sun go right down
+    const day = (1 - 0.38 * smoothstepJS(0.84, 1, t)) * failDim * (1 - 0.94 * night);
     const power = SUN_POWER * day * (moon ? 0.86 : 1) * (1 + winGlow * 0.35);
-    u.uSunCol.value.set(...key).multiplyScalar(power);
+    u.uSunCol.value.set(...mix3(key, [0.62, 0.84, 1.40], night)).multiplyScalar(power);
 
     const amb = (moon ? 0.066 : 0.078) * (0.55 + 0.45 * day) * (1 + winGlow * 0.8);
     u.uAmbUp.value.set(...(moon ? [0.62, 0.80, 1.25] : [0.80, 0.92, 1.18])).multiplyScalar(amb);
@@ -220,8 +224,13 @@ class CathedralRenderer {
       u.uLightReach.value[n] = Math.max(r, g, b) / 0.008; n++;
     };
     const st = this.statue, fig = st.light;
-    const at = state.inRoundel || state.won ? null : [state.x - 8, 0.55 + state.jumpHeight, state.y];
+    const lift = state.jumpHeight + (state.perch || 0);
+    const at = state.inWindow || state.won ? null : [state.x - 8, 0.55 + lift, state.y];
     if (at) put(at[0], at[1], at[2], 0, fig.color.r * fig.intensity, fig.color.g * fig.intensity, fig.color.b * fig.intensity);
+    if (winGlow > 0.02) {                                                             // her window, when there is light in it
+      const w = herWindow(lvl), c = lightColor(lvl.goal.mask), g = winGlow * 0.9;
+      put(w.x - 8, w.feet + 0.9, 0.12, 0, (c.r * 0.7 + 0.35) * g, (c.g * 0.7 + 0.30) * g, (c.b * 0.7 + 0.22) * g);
+    }
     SCONCES.forEach((c, i) => {
       const k_ = 0.92 + 0.05 * Math.sin(time * 8.3 + i * 2.1) + 0.03 * Math.sin(time * 19.7 + i);
       put(c.x, c.y + 0.12, c.z, 0, 1.55 * k_, 0.80 * k_, 0.30 * k_);
@@ -248,9 +257,10 @@ class CathedralRenderer {
     const u = this.shared, s = u.uSun.value;
     const at = u.uShadowAt.value.set(state.x - 8, 0, state.y);
     const dir = new THREE.Vector3(s.x, s.y, -1).normalize(), c = this.sunCam;
-    c.position.set(at.x, 0.6 + state.jumpHeight, at.z).addScaledVector(dir, 7);
+    const middle = 0.6 + state.jumpHeight + (state.perch || 0);
+    c.position.set(at.x, middle, at.z).addScaledVector(dir, 7);
     c.up.set(0, 1, 0);
-    c.lookAt(at.x, 0.6 + state.jumpHeight, at.z);
+    c.lookAt(at.x, middle, at.z);
     c.updateMatrixWorld();
     c.matrixWorldInverse.copy(c.matrixWorld).invert();
     u.uShadowMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
@@ -291,8 +301,15 @@ class CathedralRenderer {
 
   draw(state, opts, timeSec, dtSec, fade, cutscene, following = false) {
     this.moveCamera(state, dtSec, { cutscene, following, calm: opts.reducedMotion });
-    const winGlow = state.roundelGlow !== undefined
-      ? state.roundelGlow : (state.won ? clamp((state.winTime - 0.9) / 0.9, 0, 1) : 0);
+    const winGlow = state.windowGlow !== undefined
+      ? state.windowGlow : (state.won ? clamp((state.winTime - 0.9) / 0.9, 0, 1) : 0);
+    const fill = state.windowFill !== undefined ? state.windowFill : state.inWindow ? 1 : state.won ? clamp((state.winTime - 0.85) / 0.75, 0, 1) : 0;
+    // Her empty place glimmers once she is made of the colour it needs
+    const calling = !state.won && !this.rig.shot && state.color === state.level.goal.mask ? (opts.reducedMotion ? 0.7 : 0.6 + 0.4 * Math.sin(timeSec * 2.1)) : 0;
+    this.herWindow.show(this.lady, this.statue);
+    this.shared.uHer.value.set(fill, winGlow, calling, timeSec);
+    this.shared.uGlassy.value.set(state.x - 8, state.perch || 0, state.glassy || 0, Math.max(0.35, winGlow));
+    this.shared.uHerCol.value.copy(lightColor(state.color));
     const failDim = cutscene && cutscene.type === 'fail' ? clamp(1 - cutscene.time * 0.45, 0.14, 1) : 1;
     this.shared.uFlags.value.set(opts.boldMotifs ? 1 : 0, opts.debug ? 1 : 0, winGlow, failDim);
 

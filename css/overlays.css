@@ -125,6 +125,10 @@
   color: var(--gold-dim);
 }
 
+.credits-line a, #ending-credits a { display: inline-block; padding: 4px 0; color: #ffcf7d; text-underline-offset: 3px; pointer-events: auto; }
+.credits-line a:hover, #ending-credits a:hover { color: #fff3d6; }
+.credits-line a:focus-visible, #ending-credits a:focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; border-radius: 3px; }
+
 /* Cutscene Caption & Ending Overlay */
 #cutscene-ui {
   position: fixed;

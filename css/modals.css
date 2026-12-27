@@ -256,6 +256,15 @@
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; margin: 0; font-size: 18px; align-items: baseline; }
 .keys dt { white-space: nowrap; }
 .keys dd { margin: 0; color: var(--gold-dim); }
+.people { display: grid; gap: 8px; margin: 0 0 18px !important; }
+.people a {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px;
+  min-height: var(--tap); padding: 8px 14px; border: 1px solid rgba(255, 207, 125, 0.32); border-radius: 10px;
+  color: var(--gold); text-decoration: none; font-size: 18px;
+}
+.people a span { color: #ffcf7d; text-decoration: underline; text-underline-offset: 3px; }
+.people a:hover { background: rgba(255, 176, 31, 0.14); border-color: #ffcf7d; }
+.people a:focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
 .prose p { margin: 0 0 12px; font-size: 18px; line-height: 1.45; }
 .setting-row input[type="range"] { flex: none; width: 150px; height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
 @media (pointer: coarse) { .menu kbd, .views kbd { display: none; } }

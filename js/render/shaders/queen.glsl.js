@@ -27,40 +27,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 
-const QUEEN_FS = `
-varying vec3 vP;
-varying vec3 vStrand;
-varying vec3 vN;
-varying vec3 vL;
-varying vec2 vUv;
-varying vec3 vShade;
-${NOISE_GLSL}
-${LIGHT_GLSL}
-
-uniform int uKind;
-uniform vec3 uColor;          // the glass she is made of
-uniform vec3 uGlow;           // light held inside it
-uniform float uRough;
-uniform float uBlink;         // 0 open, 1 shut
-uniform sampler2D tColor;
-uniform sampler2D tRelief;
-uniform sampler2D tOrm;       // occlusion, roughness, metal
-uniform vec2 uHas;            // relief, orm
-
-${FIGURE_SHADE_GLSL}
-
-vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
-
-/* Relief without stored tangents: the directions of u and v come from the screen */
-vec3 relief(vec3 N, vec3 P, vec3 n, float depth) {
-  vec3 a = dFdx(P), b = dFdy(P);
-  vec2 s = dFdx(vUv), t = dFdy(vUv);
-  vec3 bp = cross(b, N), ap = cross(N, a);
-  vec3 T = bp * s.x + ap * t.x, B = bp * s.y + ap * t.y;
-  float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
-  return normalize(T * (n.x * k * depth) - B * (n.y * k * depth) + N * n.z);
-}
-
+const QUEEN_FACE_GLSL = `
 /* Distance to a line, and how far along it, for liner and brows */
 vec2 stroke(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; float k = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0); return vec2(length(p - a - d * k), k); }
 
@@ -99,7 +66,56 @@ vec3 makeUp(vec3 paint, inout float gloss) {
   // Colour high on the cheeks
   vec2 c = (vec2(ax, vL.y) - vec2(0.047, 1.5455)) / vec2(0.017, 0.012);
   return mix(paint, paint * vec3(1.03, 0.74, 0.74), 0.26 * exp(-dot(c, c)));
+}`;
+
+/* The same figure as flat paint, for her picture in the window */
+const QUEEN_PAINT = {
+  helpers: `uniform int uKind;\n${QUEEN_FACE_GLSL}`,
+  main: `
+  c = texture2D(tColor, vUv).rgb;
+  float gloss = 0.0;
+  if (uKind == ${QUEEN.SKIN}) { if (!(vUv.x < 0.214 && vUv.y > 0.786)) c = makeUp(c, gloss); c *= 1.10; }
+  else if (uKind == ${QUEEN.HAIR}) c *= 1.35;
+  else if (uKind == ${QUEEN.VELVET}) c = vec3(0.60 + 0.30 * dot(c, vec3(0.333)) / 0.165);
+  else if (uKind == ${QUEEN.DAMASK}) c = vec3(mix(0.50, 1.0, smoothstep(0.065, 0.125, c.g)));
+  else c = pow(c, vec3(0.7)) * 1.15;`,
+};
+
+const QUEEN_FS = `
+varying vec3 vP;
+varying vec3 vStrand;
+varying vec3 vN;
+varying vec3 vL;
+varying vec2 vUv;
+varying vec3 vShade;
+${NOISE_GLSL}
+${LIGHT_GLSL}
+
+uniform int uKind;
+uniform vec3 uColor;          // the glass she is made of
+uniform vec3 uGlow;           // light held inside it
+uniform float uRough;
+uniform float uBlink;         // 0 open, 1 shut
+uniform sampler2D tColor;
+uniform sampler2D tRelief;
+uniform sampler2D tOrm;       // occlusion, roughness, metal
+uniform vec2 uHas;            // relief, orm
+
+${FIGURE_SHADE_GLSL}
+
+vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
+
+/* Relief without stored tangents: the directions of u and v come from the screen */
+vec3 relief(vec3 N, vec3 P, vec3 n, float depth) {
+  vec3 a = dFdx(P), b = dFdy(P);
+  vec2 s = dFdx(vUv), t = dFdy(vUv);
+  vec3 bp = cross(b, N), ap = cross(N, a);
+  vec3 T = bp * s.x + ap * t.x, B = bp * s.y + ap * t.y;
+  float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+  return normalize(T * (n.x * k * depth) - B * (n.y * k * depth) + N * n.z);
 }
+
+${QUEEN_FACE_GLSL}
 
 void main() {
   vec3 P = vP, N = normalize(vN), V = normalize(cameraPosition - P), T = vec3(0.0, 1.0, 0.0);

@@ -40,6 +40,8 @@ class CrystalStatue3D {
     this.shardGroup = new THREE.Group();
     this.shardGroup.visible = false;
     this.root.add(this.bodyGroup, this.shardGroup);
+    this.clock = 0;                                            // her own time: it stands still while she is glass
+    this.awake = 1;
 
     this.pieces = [];
     this.mode = 'normal'; // 'normal' | 'fail'
@@ -79,6 +81,20 @@ class CrystalStatue3D {
     this.shardMat = surface(shared, SURFACE.PLAIN, 0xd4142a, 0.08, { facets: true });
     this.cloth = [this.gownMat, this.sleeveMat, this.torsoMat];
     this.living = [this.faceMat, this.lidMat, this.skinMat, this.eyeMat, this.hairMat, this.linenMat, ...this.cloth];
+  }
+
+  /* Whether her textures have arrived, so that her picture can be taken */
+  get painted() { return true; }
+
+  /* A material as flat paint, for her picture in the window */
+  flatten(m) {
+    const tones = new Map([
+      [this.faceMat, [PANE.SKIN, [0.95, 0.80, 0.70]]], [this.lidMat, [PANE.SKIN, [0.88, 0.70, 0.60]]], [this.skinMat, [PANE.SKIN, [0.95, 0.80, 0.70]]],
+      [this.eyeMat, [PANE.SKIN, [0.22, 0.30, 0.22]]], [this.lashMat, [PANE.SKIN, [0.06, 0.04, 0.03]]], [this.hairMat, [PANE.HAIR, [0.80, 0.45, 0.24]]],
+      [this.linenMat, [PANE.LINEN, [0.92, 0.90, 0.84]]], [this.shoeMat, [PANE.LINEN, [0.40, 0.26, 0.18]]], [this.torsoMat, [PANE.FRONT, [0.95, 0.95, 0.95]]],
+      [this.gemMat, [PANE.JEWEL, [1, 1, 1]]], [this.trimMat, [PANE.GOLD, [1.0, 0.80, 0.34]]], [this.haloMat, [PANE.GOLD, [1.0, 0.80, 0.34]]],
+    ]);
+    return flatPane(...(tones.get(m) || [PANE.CLOTH, [0.80, 0.80, 0.80]]));
   }
 
   mesh(parent, geometry, material, x = 0, y = 0, z = 0) {
@@ -198,7 +214,6 @@ class CrystalStatue3D {
         mesh, homePos,
         homeRot: new THREE.Euler(i * 0.4, i * 0.7, 0),
         wPos: new THREE.Vector3(), vel: new THREE.Vector3(), angVel: new THREE.Vector3(), rot: new THREE.Euler(),
-        roundelOff: new THREE.Vector3(Math.cos(i * 1.15) * 0.42 * Math.sqrt(yFrac), Math.sin(i * 1.15) * 0.42 * Math.sqrt(yFrac), 0.08),
       });
     }
   }
@@ -317,16 +332,10 @@ class CrystalStatue3D {
 
     const px = state.x - 8.0;
     const pz = state.y;
-    const rnd = getRoundelPos(state.level);
+    const home = herWindow(state.level);
 
-    if (state.inRoundel) {
-      this.root.visible = true;
-      this.bodyGroup.visible = true;
-      this.shardGroup.visible = false;
-      this.root.position.set(rnd.x - 8.0, rnd.z - 0.40, 0.13);
-      this.root.rotation.set(0, 0, 0);
-      this.root.scale.set(0.60, 0.60, 0.36);           // pressed almost flat, as painted glass
-      this.pose({ stride: 0, walk: 0, time: 0, still: true, dt });
+    if (state.inWindow) {                   // she is the glass: see her-window.js
+      this.root.visible = false;
       return;
     }
 
@@ -337,22 +346,21 @@ class CrystalStatue3D {
       const ease = winP * winP * (3 - 2 * winP);
       const arc = Math.sin(winP * Math.PI) * (reducedMotion ? 0.35 : 1.4);
       const ox = state.winOrigin.x - 8.0, oz = state.winOrigin.y;
-      const rx = rnd.x - 8.0, ry = rnd.z, rz = 0.14;
+      const rx = home.x - 8.0, rz = 0.06;
       this.root.position.set(0, 0, 0);
       this.root.rotation.set(0, 0, 0);
       this.root.scale.set(1, 1, 1);
       this.root.visible = state.winTime < 1.38;
-      this.pieces.forEach((p, idx) => {
+      this.pieces.forEach((p, idx) => {      // every splinter to its own place in the lead
         const ang = (idx / this.pieces.length) * Math.PI * 2;
         const spread = Math.sin(winP * Math.PI) * 0.95;
         p.mesh.position.set(
-          ox + (rx + p.roundelOff.x - ox) * ease + Math.cos(ang) * spread,
-          p.homePos.y + (ry + p.roundelOff.y - p.homePos.y) * ease + arc,
+          ox + (rx + p.homePos.x - ox) * ease + Math.cos(ang) * spread,
+          p.homePos.y + home.feet * ease + arc,
           oz + (rz - oz) * ease + Math.sin(ang) * spread * 0.6
         );
         p.mesh.rotation.set(p.homeRot.x + (1 - ease) * idx * 0.6, p.homeRot.y + (1 - ease) * 4.5, p.homeRot.z);
-        const sc = 1.0 - ease * 0.52;
-        p.mesh.scale.set(sc, sc, sc);
+        p.mesh.scale.set(1, 1, 1 - ease * 0.6);
       });
       return;
     }
@@ -387,12 +395,14 @@ class CrystalStatue3D {
     // Alive: walking, standing, or the Easter-egg jump
     this.bodyGroup.visible = true;
     this.shardGroup.visible = false;
-    const time = performance.now() * 0.001, jumping = state.jumpHeight > 0.02;
+    this.awake = state.glassy === undefined ? 1 : 1 - smoothstepJS(0.10, 0.75, state.glassy);
+    this.clock = this.awake > 0 ? this.clock + dt * this.awake : 0;
+    const time = this.clock, jumping = state.jumpHeight > 0.02;
     const walk = state.moving && !jumping ? 1 : 0;
     this.gait = (this.gait || 0) + (walk - (this.gait || 0)) * (1 - Math.exp(-dt * 9));
     const bob = reducedMotion ? 0 : this.gait * (Math.abs(Math.cos(state.walkPhase)) - 0.6) * 0.012;
     const shudder = (dangerNorm > 0.02 && !reducedMotion) ? (Math.random() - 0.5) * 0.020 * dangerNorm : 0;
-    this.root.position.set(px + shudder, bob + state.jumpHeight, pz);
+    this.root.position.set(px + shudder, bob + state.jumpHeight + (state.perch || 0), pz);
     this.root.rotation.set(0, state.yaw + state.jumpSpin, 0);
     this.root.scale.set(1, 1, 1);
     this.trail(state, dt);
@@ -407,8 +417,9 @@ class CrystalStatue3D {
     if (this.gaze && !still) {
       const gx = this.gaze.x - x, gz = this.gaze.z - z, d = Math.hypot(gx, gz);
       ty = clamp(Math.atan2(Math.sin(Math.atan2(gx, gz) - yaw), Math.cos(Math.atan2(gx, gz) - yaw)), -1.05, 1.05);
-      tp = clamp(-Math.atan2(this.gaze.y - EYE_HEIGHT, d), -0.55, 0.45);
+      tp = clamp(-Math.atan2(this.gaze.y - EYE_HEIGHT - this.root.position.y, d), -0.55, 0.45);
     }
+    ty *= this.awake; tp *= this.awake;
     const ease = still ? 1 : 1 - Math.exp(-dt * 4);
     this.headYaw += (ty - this.headYaw) * ease;
     this.headPitch += (tp - this.headPitch) * ease;

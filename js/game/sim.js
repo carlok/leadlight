@@ -28,19 +28,11 @@ const PALETTE_RGB = {
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
-// Keep the circular rose window cleanly separated from the nearest north-wall stained-glass window
-function getRoundelPos(level) {
-  let minWinX = 8.0;
-  if (level.panels && level.panels[0]) {
-    for (const reg of level.panels[0].regions) {
-      for (const [ux] of reg.poly) {
-        if (ux < minWinX) minWinX = ux;
-      }
-    }
-  }
-  const r = 0.56;
-  const x = clamp(Math.min(level.goal.x, minWinX - 1.55), 1.32, 2.35);
-  return { x, z: 4.2, r };
+/* Her own window: a narrow light left of the great ones, clear of their stonework.
+ * She stands in it life-size; feet, spring and top are heights above the floor. */
+function herWindow(level) {
+  const first = Math.min(8, ...(level.panels[0] ? level.panels[0].regions.flatMap(r => r.poly.map(([u]) => u)) : []));
+  return { x: clamp(Math.min(level.goal.x, first - 1.55), 1.55, 2.35), half: 0.55, feet: 1.62, spring: 3.28, top: 4.24 };
 }
 
 function sunArcPoint(t) {

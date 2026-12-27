@@ -167,11 +167,11 @@ window.addEventListener('load', () => {
     replayDriver = null; watch = null; result = null; waiting = true;
   }
 
-  let nextBow = 2.5;                                 // on the title the Queen curtsies now and then
+  let bowed = false;                                 // on the title the Queen curtsies once each time she comes out
   function showTitle() {
     cutscene = null;
     inAttract = true;
-    titleTime = 0; nextBow = 2.5;
+    titleTime = 0; bowed = false;
     openHall(TITLE_SCENE.hall);
     renderTitle();
     setMode('title');
@@ -223,8 +223,8 @@ window.addEventListener('load', () => {
     replayDriver = null;
     const targetIdx = isExtraBonus ? EXTRA_NOCTURNE_IDX : MAIN_STORY_LAST_IDX;
     loadLevel(targetIdx, isExtraBonus ? 0.45 : 0.28);
-    state.inRoundel = true;
-    state.roundelGlow = 1.0;
+    state.inWindow = true;
+    state.windowGlow = 1.0;
     state.color = LEVELS[targetIdx].goal.mask;
     cutscene = { type: 'ending', time: 0, isExtraBonus };
     setMode('cutscene');
@@ -234,7 +234,7 @@ window.addEventListener('load', () => {
     btnPlayExtra.style.display = isExtraBonus ? 'none' : 'inline-block';
     setCaption(isExtraBonus
       ? 'Even beneath the silver moon, her stained glass shines.'
-      : 'Back inside the great window, before the sun could set.');
+      : 'Back in the glass, before the sun could set.');
     sound.playWin();
   }
 
@@ -402,7 +402,7 @@ window.addEventListener('load', () => {
     [4, 'She is made of coloured glass. Light of her own colour holds her up; any other colour, or shadow, breaks her.'],
     [7, 'White light holds everyone. The white circles under the chandeliers are always safe, and she comes back to the last one.'],
     [3, 'A kiln gives her a new colour. Step up to it and press Space, or tap it.'],
-    [5, 'The round window at the far end is her home. It names the colour she must be when she arrives.'],
+    [5, 'Her place in the narrow window is empty. Its border shows the colour she must be when she gets there.'],
   ].map(([m, t]) => `<li>${swatch(m)}<span>${t}</span></li>`).join('') + `<li class="sun"><i></i><span>The coloured light crosses the floor as the sun moves. The day starts with her first step.</span></li>`;
   document.getElementById('how-mixes').innerHTML = [[6, 3, 2], [5, 3, 1], [6, 5, 4]]
     .map(([a, b, c]) => `<li>${swatch(a)} ${COLOUR_NAMES[a]} <i>through</i> ${swatch(b)} ${COLOUR_NAMES[b]} <i>leaves</i> ${swatch(c)} ${COLOUR_NAMES[c]}</li>`).join('');
@@ -564,7 +564,7 @@ window.addEventListener('load', () => {
         } else if (cutscene.type === 'ending') {
           const ct = cutscene.time;
           state.t = 0.22 + 0.56 * (0.5 - 0.5 * Math.cos(ct * 0.38));
-          state.roundelGlow = 0.92 + 0.12 * Math.sin(ct * 2.2);
+          state.windowGlow = 0.92 + 0.12 * Math.sin(ct * 2.2);
           if (ct > 2.8) {
             setCaption(cutscene.isExtraBonus ? 'A secret moonlit encore complete.' : 'Home before sunset.');
             endingCredits.classList.add('visible');
@@ -652,9 +652,11 @@ window.addEventListener('load', () => {
       taleTime.style.transform = `scaleX(${opts.reducedMotion ? 0 : clamp(teller.time / teller.seconds, 0, 1)})`;
     } else if (inAttract) {
       titleTime += dtSec;
-      if (titleTime > nextBow) { nextBow = titleTime + 24; if (renderer.statue.curtsy && !opts.reducedMotion) renderer.statue.curtsy(); }
+      const turn = titleTime % TITLE_TURN.end;
+      if (turn < TITLE_TURN.bow) bowed = false;
+      else if (!bowed) { bowed = true; if (renderer.statue.curtsy && !opts.reducedMotion) renderer.statue.curtsy(); }
       const k = opts.reducedMotion ? 0.4 : 0.5 - 0.5 * Math.cos(titleTime * 0.085);
-      const shot = rig.shot = stageScene(TITLE_SCENE, k, state, renderer.statue, rig.aspect, true);
+      const shot = rig.shot = stageScene(TITLE_SCENE, k, state, renderer.statue, rig.aspect, true, titleStep(titleTime, opts.reducedMotion));
       renderer.statue.gaze = new THREE.Vector3(...shot.pos);
       frameBesideCard(shot);
     }

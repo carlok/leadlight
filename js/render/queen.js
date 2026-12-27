@@ -94,7 +94,17 @@ class QueenStatue3D extends CrystalStatue3D {
     });
   }
 
-  curtsy() { if (this.bow < 0) this.bow = performance.now() * 0.001; }
+  curtsy() { if (this.bow < 0) this.bow = this.clock; }
+
+  get painted() { return this.glb.painted(); }
+  flatten(m) {
+    if (m === this.lashMat) return super.flatten(m);
+    const kind = m.uniforms.uKind.value, { SKIN, HAIR, LINEN, VELVET, DAMASK } = QUEEN;
+    const pane = { [SKIN]: PANE.SKIN, [HAIR]: PANE.HAIR, [LINEN]: PANE.LINEN, [VELVET]: PANE.CLOTH, [DAMASK]: PANE.FRONT }[kind] || PANE.GOLD;
+    const flat = flatPane(pane, [1, 1, 1], { paint: QUEEN_PAINT, map: m.uniforms.tColor.value, skinning: true });
+    flat.uniforms.uKind = { value: kind };
+    return flat;
+  }
 
   /* Add a turn to what the clip already did, in the space of the parent bone */
   twist(bone, x, y, z) { bone.quaternion.premultiply(this.turn.setFromEuler(this.euler.set(x, y, z))); }
@@ -134,7 +144,7 @@ class QueenStatue3D extends CrystalStatue3D {
     this.mixer.update(0);
     for (const m of this.moved) m.clean.copy(m.bone.quaternion);
     this.hipsAt.copy(B.hips.position);
-    this.sway(phase === null ? 0 : phase / WALK_STEP * Math.PI * 2, go, 1 - bow, still ? 1 : Math.tanh(2.4 * Math.sin(time * 0.37)));
+    this.sway(phase === null ? 0 : phase / WALK_STEP * Math.PI * 2, go, 1 - bow, Math.tanh(2.4 * Math.cos(time * 0.37)));
 
     // Head and eyes
     const [ty, tp] = this.aimHead({ walk, time, still, dt, yaw, x, z });
@@ -144,11 +154,7 @@ class QueenStatue3D extends CrystalStatue3D {
     for (const e of [B.eye_L, B.eye_R]) this.twist(e, clamp((tp - this.headPitch) * 0.5 + this.headPitch * 0.12, -0.25, 0.25), clamp((ty - this.headYaw) * 0.7 + this.headYaw * 0.12, -0.4, 0.4), 0);
     const shut = this.skinPart.uniforms.uBlink.value = still ? 0 : 1 - this.blinkOpen(time);
     for (const l of this.lashes) l.rotation.x = shut * 0.62;
-    if (still) for (const k of this.skirt) this.twist(k.upper, 0, 0, this.level);
-    if (still) {                             // back in the round window, lit from behind like the glass around her
-      for (const p of this.parts) p.uniforms.uGlow.value.multiplyScalar(4.5);
-      return;
-    }
+    if (still) { for (const k of this.skirt) this.twist(k.upper, 0, 0, this.level); return; }     // for her picture in the glass
 
     // Skirt, sleeves and braids trail behind her
     for (const k of this.skirt) {

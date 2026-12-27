@@ -45,7 +45,7 @@ class Hud {
     this.note.inert = !key;
   }
 
-  /* What she is, and what the round window at the end needs her to be */
+  /* What she is, and what her own window needs her to be */
   setErrand(colour, goal) {
     const key = `${colour}>${goal}`;
     if (key === this.errandKey) return;

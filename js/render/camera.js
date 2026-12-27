@@ -100,12 +100,12 @@ class CameraRig {
       pos.set(x + Math.sin(a) * 3.9, 1.9, z + Math.cos(a) * 3.9);
       this.keepInside(look, pos);
     } else if (cutscene && cutscene.type === 'ending') {
-      // Home: close on her in the round window, then back until the whole hall is in the picture
+      // Home: close on her in the window, then back until the whole hall is in the picture
       key = 'ending'; near = 0.1;
-      const r = getRoundelPos(state.level), rx = r.x - 8, k = calm ? 0.55 : smoothstepJS(1.2, 17, cutscene.time);
+      const w = herWindow(state.level), rx = w.x - 8, y = w.feet + 0.78, k = calm ? 0.55 : smoothstepJS(1.2, 17, cutscene.time);
       const drift = calm ? 0 : Math.sin(cutscene.time * 0.12) * 0.25 * k;
-      pos.set(rx + 0.9 + 5.4 * k + drift, r.z - 0.35 - 1.1 * k, 2.7 + 6.6 * k);
-      look.set(rx + 3.4 * k, r.z - 0.35 - 2.1 * k, 0);
+      pos.set(rx + 0.55 + 5.75 * k + drift, y + 0.10 + 0.35 * k, 2.9 + 6.4 * k);
+      look.set(rx + 3.4 * k, y + 0.06 - 0.30 * k, 0);
       fov = this.fit(38 + 12 * k);
     } else if (this.view.personal) {
       key = this.view.id;
@@ -122,6 +122,7 @@ class CameraRig {
       look.copy(n.look);
       pos.set(clamp(look.x + Math.sin(n.yaw) * cp * n.dist, -6.9, 6.9), Math.max(0.6, look.y + Math.sin(n.pitch) * n.dist), Math.min(23, look.z + Math.cos(n.yaw) * cp * n.dist));
       fov = this.fit(42);
+      this.homeward(state, pos, look, calm);
     }
 
     // Glide from the last kind of view to the next. Scripted shots cut or glide as they ask.
@@ -159,9 +160,9 @@ class CameraRig {
       y -= 0.55 * Math.sin(p * Math.PI);
     }
     if (state.won) {                                  // look up at the window she is flying to
-      const r = getRoundelPos(state.level), k = smoothstepJS(0.0, 1.0, state.winTime);
-      yaw += turnTo(yaw, Math.atan2(r.x - x, -z)) * k;
-      pitch += (-Math.atan2(r.z - y, Math.hypot(r.x - x, z)) - pitch) * k;
+      const w = herWindow(state.level), k = smoothstepJS(0.0, 1.0, state.winTime);
+      yaw += turnTo(yaw, Math.atan2(w.x - x, -z)) * k;
+      pitch += (-Math.atan2(w.feet + 0.9 - y, Math.hypot(w.x - x, z)) - pitch) * k;
     }
     const cp = Math.cos(pitch);
     pos.set(x - 8 + Math.sin(yaw) * 0.05, y, z + Math.cos(yaw) * 0.05);
@@ -183,6 +184,15 @@ class CameraRig {
     look.copy(f);
     pos.set(f.x - Math.sin(g.yaw) * cp * this.boom, f.y + Math.sin(g.pitch) * this.boom - up * 0.6, f.z - Math.cos(g.yaw) * cp * this.boom);
     this.keepInside(look, pos);
+    this.homeward(state, pos, look, false);
+  }
+
+  /* Won: follow the splinters to her window, to see her light up in it */
+  homeward(state, pos, look, calm) {
+    if (!state.won || calm) return;
+    const w = herWindow(state.level), k = smoothstepJS(0.1, 1.8, state.winTime), v = this.near || (this.near = new THREE.Vector3());
+    pos.lerp(v.set(w.x - 8 + 1.1, w.feet + 0.7, 3.8), k);
+    look.lerp(v.set(w.x - 8 + 0.1, w.feet + 0.8, 0), k);
   }
 
   /* Shorten the line from her to the camera so that it stops short of walls and floor */

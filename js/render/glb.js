@@ -27,7 +27,9 @@ function readGlb(base64) {
   };
 
   /* A picture, given to WebGL as soon as the browser has decoded it */
+  let coming = 0;
   const texture = i => {
+    coming++;
     const t = json.textures[i], picture = json.images[t.source], view = json.bufferViews[picture.bufferView];
     const from = start + (view.byteOffset || 0), part = bytes.subarray(from, from + view.byteLength);
     let raw = '';
@@ -36,7 +38,7 @@ function readGlb(base64) {
     tex.flipY = false;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 8;
-    tex.image.onload = () => { tex.needsUpdate = true; };
+    tex.image.onload = () => { tex.needsUpdate = true; coming--; };
     tex.image.src = `data:${picture.mimeType};base64,${btoa(raw)}`;
     return tex;
   };
@@ -48,7 +50,7 @@ function readGlb(base64) {
     return a.normalized && a.array instanceof Int16Array ? Float32Array.from(a.array, v => v / 32767) : a.array;
   };
   const attribute = i => new THREE.BufferAttribute(numbers(i), GLB_SIZES[json.accessors[i].type], Boolean(json.accessors[i].normalized));
-  return { json, accessor, numbers, texture, attribute };
+  return { json, accessor, numbers, texture, attribute, painted: () => coming === 0 };
 }
 
 /* Bones, by index and by name, standing as the file left them */
