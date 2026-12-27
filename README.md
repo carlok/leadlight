@@ -2,6 +2,8 @@
 
 **The tale of the queen in the window.** A 3D puzzle game about coloured light, for the browser.
 
+**[Play it in your browser](https://carlok.github.io/leadlight/)**, on a computer or a phone.
+
 [Watch the 29-second film on YouTube](https://www.youtube.com/shorts/-frf1Q6tbjg): how she leaves her window, then three windows of play.
 
 ![The Queen in a sapphire gown between three stained-glass windows, violet, cyan and red, their light lying in coloured shapes on the mosaic floor](img/hero-windows.jpg)
