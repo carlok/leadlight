@@ -168,6 +168,7 @@
         <button type="button" id="btn-mute" aria-pressed="false"><span id="mute-label">Sound is on</span><kbd>M</kbd></button>
         <button type="button" id="btn-full">Full screen<kbd>F</kbd></button>
         <button type="button" id="btn-credits">Credits</button>
+        <button type="button" id="btn-software">Software used</button>
         <button class="in-play" type="button" id="btn-pause-title">Title screen</button>
       </nav>
       <fieldset class="views">
@@ -188,7 +189,8 @@
       <ul class="mixes" id="how-mixes"></ul>
       <h3>Controls</h3>
       <dl class="keys">
-        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dt><dd>Walk. On a phone, drag; from behind her, with the left thumb.</dd>
+        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk. On a phone, drag; from behind her, with the left thumb.</dd>
+        <dt><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></dt><dd>Walk; from behind her, left and right turn the view</dd>
         <dt><kbd>Q</kbd><kbd>E</kbd> or drag</dt><dd>Turn the view, or her head</dd>
         <dt><kbd>Space</kbd></dt><dd>Take the colour of a kiln</dd>
         <dt><kbd>C</kbd></dt><dd>Next view</dd>
@@ -210,8 +212,46 @@
         <li><a href="https://github.com/vitthorio" target="_blank" rel="noopener"><b>Vittorio Perassi</b><span>github.com/vitthorio</span></a></li>
         <li><a href="https://github.com/carlok" target="_blank" rel="noopener"><b>Carlo Perassi</b><span>github.com/carlok</span></a></li>
       </ul>
-      <p>The hall and its glass are drawn by the program itself. The Queen is a 3D model made for this game, and her picture in the window is cut from it. Her face was designed with ICT-FaceKit, by the USC Institute for Creative Technologies, under the MIT licence. The music is an original tune in the form of an estampie, a medieval dance, for harp, recorder, vielle and frame drum.</p>
-      <p>Typefaces: Grenze Gotisch by Omnibus-Type and Almendra by Ana Sanfelippo, both under the SIL Open Font License. 3D drawing: Three.js, under the MIT licence.</p>
+      <p>The hall and its glass are drawn by the program itself. The Queen is a 3D model made for this game with Sculta, and her picture in the window is cut from it. Her face was designed with ICT-FaceKit, by the USC Institute for Creative Technologies, under the MIT licence. The music is an original tune in the form of an estampie, a medieval dance, for harp, recorder, vielle and frame drum.</p>
+      <p>Typefaces: Grenze Gotisch by Omnibus-Type and Almendra by Ana Sanfelippo, both under the SIL Open Font License. 3D drawing: Three.js, under the MIT licence. The full list is in the menu, under Software used.</p>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="modal-software" aria-labelledby="h-software">
+    <div class="modal-body prose">
+      <div class="modal-header">
+        <h2 id="h-software">Software used</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <p>Leadlight stands on the work of others. Thank you.</p>
+      <h3>In the game</h3>
+      <ul class="software">
+        <li><a href="https://threejs.org/" target="_blank" rel="noopener"><b>Three.js</b><span>Draws the hall in 3D</span><small>MIT</small></a></li>
+        <li><a href="https://github.com/Omnibus-Type/Grenze-Gotisch" target="_blank" rel="noopener"><b>Grenze Gotisch</b><span>Headings, by Omnibus-Type</span><small>SIL Open Font License</small></a></li>
+        <li><a href="https://fonts.google.com/specimen/Almendra" target="_blank" rel="noopener"><b>Almendra</b><span>Everything else you read, by Ana Sanfelippo</span><small>SIL Open Font License</small></a></li>
+        <li><a href="https://fontsource.org/" target="_blank" rel="noopener"><b>Fontsource</b><span>Packs both typefaces for the web</span><small>MIT</small></a></li>
+        <li><a href="https://cdnjs.com/" target="_blank" rel="noopener"><b>cdnjs</b><span>Delivers Three.js</span></a></li>
+        <li><a href="https://www.jsdelivr.com/" target="_blank" rel="noopener"><b>jsDelivr</b><span>Delivers the typefaces</span></a></li>
+        <li><a href="https://pages.github.com/" target="_blank" rel="noopener"><b>GitHub Pages</b><span>Keeps the site and the game online</span></a></li>
+      </ul>
+      <h3>The Queen’s model</h3>
+      <ul class="software">
+        <li><a href="https://github.com/wrong-nebula/sculta" target="_blank" rel="noopener"><b>Sculta</b><span>Modelled her, by wrong-nebula</span><small>GPL 3.0</small></a></li>
+        <li><a href="https://github.com/USC-ICT/ICT-FaceKit" target="_blank" rel="noopener"><b>ICT-FaceKit</b><span>Gave her a new face, by the USC Institute for Creative Technologies</span><small>MIT</small></a></li>
+        <li><a href="https://gltf-transform.dev/" target="_blank" rel="noopener"><b>glTF Transform</b><span>Wrote her model files, by Don McCurdy</span><small>MIT</small></a></li>
+        <li><a href="https://meshoptimizer.org/" target="_blank" rel="noopener"><b>meshoptimizer</b><span>Thinned out her triangles, by Arseny Kapoulkine</span><small>MIT</small></a></li>
+      </ul>
+      <h3>Making and testing</h3>
+      <ul class="software">
+        <li><a href="https://claude.com/claude-code" target="_blank" rel="noopener"><b>Claude Code</b><span>Wrote the program with us, by Anthropic</span></a></li>
+        <li><a href="https://nodejs.org/" target="_blank" rel="noopener"><b>Node.js</b><span>Runs the tools and the tests</span><small>MIT</small></a></li>
+        <li><a href="https://www.python.org/" target="_blank" rel="noopener"><b>Python</b><span>Small jobs and checks</span><small>PSF License</small></a></li>
+        <li><a href="https://playwright.dev/" target="_blank" rel="noopener"><b>Playwright</b><span>Plays and photographs the game in Chromium</span><small>Apache 2.0</small></a></li>
+        <li><a href="https://github.com/GoogleChrome/lighthouse" target="_blank" rel="noopener"><b>Lighthouse</b><span>Measures the front page</span><small>Apache 2.0</small></a></li>
+        <li><a href="https://ffmpeg.org/" target="_blank" rel="noopener"><b>FFmpeg</b><span>Puts the films together</span><small>LGPL and GPL</small></a></li>
+        <li><a href="https://imagemagick.org/" target="_blank" rel="noopener"><b>ImageMagick</b><span>Lays pictures side by side to compare them</span><small>ImageMagick License</small></a></li>
+        <li><a href="https://podman.io/" target="_blank" rel="noopener"><b>Podman</b><span>Runs most of these tools, each in a container</span><small>Apache 2.0</small></a></li>
+      </ul>
     </div>
   </dialog>
 

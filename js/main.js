@@ -28,8 +28,8 @@ function bootLeadlight() {
   const debugHud = document.getElementById('debug-hud');
 
   const saved = Progress.load().settings;
-  // Until something else is chosen: a small screen is better close to her, and a shorter day suits a phone
-  const FIRST = ON_PHONE ? { view: 'behind', dayDuration: 21 } : { view: 'nave', dayDuration: 28 };
+  // Until something else is chosen: close behind her, and a shorter day on a phone
+  const FIRST = { view: 'behind', dayDuration: ON_PHONE ? 21 : 28 };
   const opts = {
     dayDuration: [36, 28, 21].includes(saved.dayDuration) ? saved.dayDuration : FIRST.dayDuration,
     boldMotifs: Boolean(saved.boldMotifs),
@@ -386,6 +386,7 @@ function bootLeadlight() {
   on('btn-settings', () => openModal('modal-settings'));
   on('btn-how', () => openModal('modal-how'));
   on('btn-credits', () => openModal('modal-credits'));
+  on('btn-software', () => openModal('modal-software'));
   on('btn-tests', () => openModal('modal-tests'));
   on('btn-pause-restart', () => { closeAllModals(); restartLevel(); });
   on('btn-pause-title', () => { closeAllModals(); showTitle(); });
@@ -552,8 +553,7 @@ function bootLeadlight() {
   const reqLvl = params.get('level');
   const reqT = params.get('t') !== null ? Number(params.get('t')) : undefined;
   renderTitle();
-  // 'view' is what older versions noted at every start, chosen or not
-  chooseView(params.get('view') || saved.chosenView || (!ON_PHONE && saved.view) || FIRST.view, true, false);
+  chooseView(params.get('view') || saved.chosenView || FIRST.view, true, false);
   if (reqLvl) {
     titleOverlay.style.transition = 'none';            // straight to the hour, no title fading out over it
     setMode('play');
