@@ -55,7 +55,7 @@ const TALE_INKS = ['gold', 'ruby', 'violet', 'ruby', 'emerald', 'ruby', 'gold', 
 
 /* Behind the title she steps out of her window, stands a while on its ledge, and goes back in */
 const TITLE_SCENE = {
-  hall: 'red', sun: [0.455, 0.53], her: { emerge: [0, 1] }, near: true, lamp: 0.85,
+  hall: 'red', sun: [0.455, 0.53], her: { emerge: [0, 1] }, near: true, lamp: 1.25,
   from: { pos: [-4.45, 2.50, 3.75], look: [-5.60, 2.36, 0.15], fov: 34 }, to: { pos: [-5.15, 2.58, 3.65], look: [-5.62, 2.36, 0.15], fov: 34 },
 };
 const TITLE_TURN = { out: 1.6, stand: 7.6, bow: 9.4, back: 31, end: 36.5 };       // seconds

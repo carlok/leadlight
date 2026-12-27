@@ -6,11 +6,23 @@ const LAYER_FIGURE = 2;   // the only thing that casts a sun shadow, see drawSha
 const SUN_POWER = 6.4;
 
 /* Who walks the hall. The first is the default; if she cannot be loaded the sculpted
- * girl takes her place. To go back for good, put 'glass' first. */
+ * girl takes her place. To go back for good, put another first. */
 const LADIES = {
-  queen: shared => new QueenStatue3D(shared),
+  queen: shared => new (GuestStatue3D.of(readGlb(LADY_GLB), { kinds: [], eyes: 0, turn: 0, sway: 0.5, hue: 1 }))(shared),
+  first: shared => new QueenStatue3D(shared),
   glass: shared => new CrystalStatue3D(shared),
 };
+
+/* The first Queen is a large file, fetched only for those who choose her */
+const LADY_FILES = { first: 'js/assets/queen.glb.js' }, ladiesComing = {};
+function fetchLady(id) {
+  if (!LADY_FILES[id]) return Promise.resolve();
+  return ladiesComing[id] || (ladiesComing[id] = new Promise((done, fail) => {
+    const s = document.createElement('script');
+    s.src = LADY_FILES[id]; s.onload = done; s.onerror = () => { delete ladiesComing[id]; fail(new Error(`${LADY_FILES[id]} is missing`)); };
+    document.head.append(s);
+  }));
+}
 
 /* Draws a sim state. Reads it, never changes it.
  *

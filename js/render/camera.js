@@ -145,7 +145,9 @@ class CameraRig {
     c.near = near;
     c.fov = this.fov;
     c.aspect = this.aspect;
-    c.updateProjectionMatrix();
+    const aside = (this.shot && this.shot.shift) || 0;       // the picture moved to the left, as a share of its width
+    if (aside) c.setViewOffset(this.aspect, 1, aside * this.aspect, 0, this.aspect, 1);
+    else { if (c.view) c.clearViewOffset(); c.updateProjectionMatrix(); }
     c.updateMatrixWorld();
   }
 

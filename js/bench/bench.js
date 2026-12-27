@@ -66,9 +66,10 @@
     const pos = [x + Math.sin(a) * Math.cos(drag.pitch) * d, Math.max(0.12, y + Math.sin(drag.pitch) * d), z + Math.cos(a) * Math.cos(drag.pitch) * d];
     renderer.statue.gaze = id === 'face' || id === 'half' ? new THREE.Vector3(...pos) : null;
     const lamp = candle ? [x + Math.sin(a + 0.9) * 1.25, 1.75, z + Math.cos(a + 0.9) * 1.25, 0, 1.75, walking ? 1.12 : 1.45, 0.62] : null;
-    // The panel covers the right of the picture: move the camera so that she stands in the middle of the rest
-    const wide = innerWidth > innerHeight ? panel.offsetWidth / innerWidth * d * Math.tan(v.fov * Math.PI / 360) * innerWidth / innerHeight : 0, across = [Math.cos(a) * wide, 0, -Math.sin(a) * wide];
-    return { key: 'bench', cut: true, pos: pos.map((n, i) => n + across[i]), look: [x + across[0], y, z + across[2]], fov: v.fov, base: 0.8, lamp, shade: !walking && id !== 'back' };
+    // The panel covers the right of the picture: shift the picture, not the camera, or she would be seen from one side
+    const shift = innerWidth > innerHeight ? panel.offsetWidth / innerWidth / 2 : 0;
+    renderer.statue.portrait = id === 'face' || id === 'side';
+    return { key: 'bench', cut: true, pos, look: [x, y, z], fov: v.fov, shift, base: 0.8, lamp, shade: !walking && id !== 'back' };
   }
 
   function choose(id) {
@@ -116,7 +117,7 @@
   function tell() {
     const her = renderer.ladies.guest, { fit } = guest, item = (tag, words, cls) => { const e = document.createElement(tag); e.textContent = words; if (cls) e.className = cls; return e; };
     $('#bench-her').hidden = false;
-    $('#bench-report').replaceChildren(...her.report(guest.file.byteLength).map(([level, words]) => {
+    $('#bench-report').replaceChildren(...guestReport(her, guest.file.byteLength).map(([level, words]) => {
       const li = item('li', words, level);
       li.prepend(item('b', { good: 'Good', note: 'Note', bad: 'Fix' }[level]), ' ');
       return li;
@@ -133,7 +134,7 @@
   }
 
   const DO = {
-    play() { game.bench = null; document.body.classList.remove('benching'); renderer.statue.gaze = null; game.showTitle(); },
+    play() { game.bench = null; document.body.classList.remove('benching'); renderer.statue.gaze = null; renderer.statue.portrait = false; game.showTitle(); },
     swap(b) { const queen = renderer.lady !== 'queen'; renderer.setLady(queen || !guest ? 'queen' : 'guest'); b.setAttribute('aria-pressed', queen); },
     turn() { guest.fit.turn = (guest.fit.turn + 90) % 360; if (build()) tell(); },
     copy() {

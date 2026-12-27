@@ -42,7 +42,7 @@ Plain JavaScript and GLSL, with [Three.js](https://threejs.org) r128 as the only
 | `js/audio` | The music, played by the program itself |
 | `js/ui` | Controls, on-screen signs and the phone page |
 | `js/bench` | A page for trying another lady; the game itself never loads it |
-| `tools` | Turns the Queen's 3D model into the file the game loads |
+| `tools` | Turn the Queen's 3D model into the file the game loads |
 
 ## Trying another lady
 
@@ -57,15 +57,26 @@ She will need:
 
 For her face, eye bones let her look about and shapes called `eyeBlinkLeft` and `eyeBlinkRight` let her blink. Bones in the skirt, sleeves and braids let them trail behind her.
 
-Two tools soften and shrink one such model, `lady1.glb`: a smaller nose, a slimmer jaw, larger eyes and higher brows (the numbers are in `tools/lady-shape.js`), and 4.2 MB instead of 8.7. Models tried this way live in `models/`, which stays out of the repository.
+## The Queen's own file
+
+The Queen began as such a model, `lady1.glb`. Her face was designed anew, her pictures painted again, and the whole of her brought from 8.7 MB down to 2.9. The first Queen and a girl made of glass are still there, under Settings.
+
+| Tool | What it does |
+| --- | --- |
+| `design-lady-face.cjs` | Designs the face with [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit) and carries it over to her head, the same on both sides |
+| `lady-pictures.mjs`, `lady-paint.js` | Paint her skin, eyes, brows and lips, and shrink all her pictures |
+| `pack-lady.cjs`, `lady-shape.js` | Put the new shape on, thin out the triangles, and write the file the game loads |
 
 ```bash
+node tools/design-lady-face.cjs path/to/ICT-FaceKit path/to/lady1.glb tools/lady-face.json      # only to change her face
 node tools/lady-pictures.mjs path/to/lady1.glb path/to/pictures      # needs Chromium: run it in the Playwright image
-PICTURES_FROM=path/to/pictures node tools/pack-lady.cjs path/to/lady1.glb models/lady1-soft.glb
+PICTURES_FROM=path/to/pictures SLIM_WITH=path/to/meshoptimizer node tools/pack-lady.cjs path/to/lady1.glb js/assets/lady.glb.js
 ```
+
+Give the last one a name that ends in `.glb` to get a plain file for the bench. Models live in `models/`, which stays out of the repository.
 
 ## Credits
 
 Developed by [Vittorio Perassi](https://github.com/vitthorio) and [Carlo Perassi](https://github.com/carlok).
 
-Typefaces: Grenze Gotisch by Omnibus-Type and Almendra by Ana Sanfelippo, both under the SIL Open Font License. Three.js is under the MIT licence.
+Typefaces: Grenze Gotisch by Omnibus-Type and Almendra by Ana Sanfelippo, both under the SIL Open Font License. Three.js is under the MIT licence. The Queen's face was designed with ICT-FaceKit by the USC Institute for Creative Technologies, also under the MIT licence ([its text](tools/ICT-FaceKit-LICENSE.txt)), and her model was thinned out with [meshoptimizer](https://github.com/zeux/meshoptimizer), under the same.

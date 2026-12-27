@@ -70,7 +70,7 @@ function bootLeadlight() {
   const sound = new Soundtrack();
   sound.setVolume('music', level01(saved.music));
   sound.setVolume('effects', level01(saved.effects));
-  const renderer = new CathedralRenderer(canvas, params.get('lady') || saved.lady);
+  const renderer = new CathedralRenderer(canvas, LADY_FILES[params.get('lady') || saved.lady] ? '' : params.get('lady') || saved.lady);
   const hud = new Hud({
     onKiln: () => { input.kilnQueued = true; },
     onRetry: () => restartLevel(),
@@ -453,8 +453,15 @@ function bootLeadlight() {
 
   const optQuality = document.getElementById('opt-quality'), optLook = document.getElementById('opt-look');
   const optLady = document.getElementById('opt-lady');
+  const chooseLady = async id => {
+    optLady.disabled = true;
+    try { await fetchLady(id); renderer.setLady(id); } catch (e) { console.warn(e); }
+    optLady.value = renderer.lady;
+    optLady.disabled = false;
+  };
   optLady.value = renderer.lady;
-  optLady.onchange = () => { optLady.value = renderer.setLady(optLady.value); Progress.set('lady', renderer.lady); };
+  optLady.onchange = async () => { await chooseLady(optLady.value); Progress.set('lady', renderer.lady); };
+  if (LADY_FILES[params.get('lady') || saved.lady]) chooseLady(params.get('lady') || saved.lady);
   optQuality.value = opts.quality;
   optQuality.onchange = () => { opts.quality = optQuality.value; Progress.set('quality', opts.quality); resScale = opts.quality === 'low' ? FLOOR_SCALE : 1; syncSize(); };
   optLook.value = String(Math.round(opts.look * 100));
@@ -755,6 +762,6 @@ function bootLeadlight() {
   // play.html?new-lady: a bench for trying a figure from outside the game (js/bench)
   if (params.has('new-lady')) {
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'js/bench/bench.css'; document.head.append(css);
-    for (const f of ['guest.glsl.js', 'guest.js', 'bench.js']) { const s = document.createElement('script'); s.src = `js/bench/${f}`; s.async = false; document.head.append(s); }
+    for (const f of ['report.js', 'bench.js']) { const s = document.createElement('script'); s.src = `js/bench/${f}`; s.async = false; document.head.append(s); }
   }
 }

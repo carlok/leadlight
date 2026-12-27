@@ -1,8 +1,8 @@
 'use strict';
 
-/* A figure from outside the game, taken as she is: any number of meshes and materials, with or
- * without bones, any scale, common names for bones and clips. She moves the way the Queen does,
- * with whatever of it her skeleton allows. Used by the bench (bench.js), never by the game. */
+/* A figure from a GLB file, taken as she is: any number of meshes and materials, with or without
+ * bones, any scale, common names for bones and clips. She moves with whatever her skeleton allows.
+ * The Queen of the game is one (js/assets/lady.glb.js); the bench (js/bench) tries others. */
 
 const GUEST_KINDS = { skin: 'Skin', eye: 'Eyes', hair: 'Hair', gown: 'Gown', metal: 'Gold and jewels', plain: 'Other cloth', whole: 'All in one', hide: 'Not shown' };
 
@@ -28,17 +28,6 @@ function guestBone(name) {
   const core = parts.filter(p => !['l', 'r', 'left', 'right', 'c'].includes(p)).join('');
   const hit = GUEST_BONES.find(([, re]) => re.test(core));
   return hit && PAIRED.includes(hit[0]) === Boolean(side) ? hit[0] + (side && `_${side}`) : null;
-}
-
-/* What would stop this reader, said so that it can be put right in the program that made the file */
-function guestTrouble(json) {
-  const used = json.extensionsRequired || [], has = re => used.find(e => re.test(e));
-  if (has(/draco/i)) return 'Its shapes are packed with Draco. Export again with compression off.';
-  if (has(/meshopt/i)) return 'Its shapes are packed with Meshopt. Export again with compression off.';
-  if (has(/basisu/i)) return 'Its pictures are KTX2. Export again with PNG, JPEG or WebP pictures.';
-  if (!(json.meshes || []).length) return 'There is no shape in this file.';
-  if ((json.images || []).some(i => i.bufferView === undefined)) return 'Its pictures are in other files. Export one GLB with everything inside.';
-  return '';
 }
 
 class GuestStatue3D extends QueenStatue3D {
@@ -118,7 +107,7 @@ class GuestStatue3D extends QueenStatue3D {
     this.body.add(root);
     this.bodyGroup.add(this.body);
     this.bodyGroup.updateMatrixWorld(true);
-    this.lids = [];
+    this.lids = [];                                            // meshes whose face can change
     this.meshes = json.nodes.flatMap((n, i) => (n.mesh === undefined ? [] : json.meshes[n.mesh].primitives.map(p => this.piece(p, n, nodes, nodes[i])).filter(Boolean)));
     if (!this.meshes.length) throw new Error('Nothing in this file can be drawn');
     this.skins = this.meshes.filter(m => m.isSkinnedMesh || m.material.userData.part.cut);     // what the passes with one material must not draw as it stands
@@ -127,7 +116,8 @@ class GuestStatue3D extends QueenStatue3D {
     for (const b of Object.values(named)) {
       const q = new THREE.Quaternion(), s = new THREE.Vector3();
       b.parent.matrixWorld.decompose(new THREE.Vector3(), q, s);
-      b.userData = { out: q.clone(), in: q.clone().invert(), scale: s.y || 1 };
+      const own = b.quaternion.clone(), stands = this.body.getWorldQuaternion(new THREE.Quaternion()).invert();
+      b.userData = { out: q.clone(), in: q.clone().invert(), scale: s.y || 1, own, rest: stands.multiply(b.getWorldQuaternion(new THREE.Quaternion())) };
     }
     const clips = this.readClips();
     this.byHand = { arms: !clips.Idle, legs: !clips.Walk };
@@ -141,6 +131,7 @@ class GuestStatue3D extends QueenStatue3D {
 
     // Her size, from the way she stands
     this.headYaw = this.headPitch = 0;
+    this.face = { shut: 0, smile: 0, worry: 0 };
     this.pose({ walk: 0, time: 0, still: true, dt: 0 });
     const box = this.measure();
     this.tall = box.max.y - box.min.y;
@@ -148,9 +139,25 @@ class GuestStatue3D extends QueenStatue3D {
     this.metre = this.eyes / QUEEN_EYES;
     root.position.y = -box.min.y;
     this.body.scale.setScalar(EYE_HEIGHT / this.eyes);
+    for (const p of this.outline) { p.y -= box.min.y; p.multiplyScalar(EYE_HEIGHT / this.eyes); }
   }
 
   buildHead() {}
+
+  /* When she breaks, the splinters start all over her: each is put where she has none yet */
+  buildShards() {
+    super.buildShards();
+    const from = this.outline, far = from.map(() => Infinity);
+    let at = from[0];
+    for (const p of this.pieces) {
+      if (!at) return;
+      p.homePos.copy(at); p.mesh.position.copy(at);
+      let best = 0;
+      from.forEach((q, i) => { far[i] = Math.min(far[i], q.distanceToSquared(at)); if (far[i] > far[best]) best = i; });
+      at = from[best];
+    }
+    this.outline = null;
+  }
 
   /* One piece of her: a mesh with one material */
   piece(p, node, nodes, at) {
@@ -165,7 +172,7 @@ class GuestStatue3D extends QueenStatue3D {
     g.setAttribute('aShade', a.COLOR_0 === undefined ? new THREE.BufferAttribute(new Uint8Array(count * 3).fill(255), 3, true) : glb.attribute(a.COLOR_0));
     part.triangles += index.length / 3;
 
-    const lids = this.lidShapes(p, json.meshes[node.mesh]);
+    const shapes = this.faceShapes(p, json.meshes[node.mesh]), lids = shapes.map(s => s.at);
     if (lids.length) { g.morphAttributes.position = lids.map(i => glb.attribute(i)); g.morphTargetsRelative = true; }
     const boned = node.skin !== undefined && a.JOINTS_0 !== undefined, material = this.dress(part, boned, lids.length > 0);
     let m;
@@ -178,7 +185,7 @@ class GuestStatue3D extends QueenStatue3D {
       m.bind(new THREE.Skeleton(skin.joints.map(j => nodes[j]), skin.joints.map((_, i) => (inverse ? new THREE.Matrix4().fromArray(inverse, i * 16) : new THREE.Matrix4()))), new THREE.Matrix4());
       if (!part.cut) m.layers.enable(LAYER_BONES);
     } else at.add(m = new THREE.Mesh(g, material));
-    if (lids.length) this.lids.push(m);
+    if (lids.length) { m.userData.shapes = shapes.map(s => s.does); this.lids.push(m); }
     return m;
   }
 
@@ -195,11 +202,14 @@ class GuestStatue3D extends QueenStatue3D {
     return out;
   }
 
-  /* The shapes that shut her eyes: one for both, or one for each */
-  lidShapes(p, mesh) {
+  /* The shapes of her face that are used: what each does and where it is. Eyes shut by one shape
+   * for both or one for each; a smile and raised brows if she has them. */
+  faceShapes(p, mesh) {
     const names = (mesh.extras && mesh.extras.targetNames) || [], all = names.map((n, i) => [n, i]).filter(([n]) => /blink|eyes?_?clos/i.test(n));
     const both = all.filter(([n]) => /(blink|clos\w*)$/i.test(n) && !/(left|right)$/i.test(n)), pick = both.length ? both.slice(0, 1) : all.filter(([n]) => /(left|right|[_.]l|[_.]r)$/i.test(n)).slice(0, 2);
-    return pick.map(([, i]) => p.targets && p.targets[i] && p.targets[i].POSITION).filter(i => i !== undefined);
+    const one = (does, re) => names.map((n, i) => [does, i]).filter(([, i]) => re.test(names[i])).slice(0, 1);
+    return [...pick.map(([, i]) => ['shut', i]), ...one('smile', /^(mouth_?)?smile$/i), ...one('worry', /^brow_?inner_?up$/i)]
+      .map(([does, i]) => ({ does, at: p.targets && p.targets[i] && p.targets[i].POSITION })).filter(s => s.at !== undefined);
   }
 
   /* Clips by what their names say. The way she covers is taken out: the game moves her itself. */
@@ -270,6 +280,7 @@ class GuestStatue3D extends QueenStatue3D {
   measure() {
     this.bodyGroup.updateMatrixWorld(true);
     const box = new THREE.Box3(), v = new THREE.Vector3(), at = new THREE.Vector3(), m4 = new THREE.Matrix4();
+    this.outline = [];
     for (const m of this.meshes) {
       const { position: P, uv, skinIndex: J, skinWeight: W } = m.geometry.attributes, { spots } = m.material.userData.part, every = Math.max(1, Math.floor(P.count / 3000));
       for (let i = 0; i < P.count; i += every) {
@@ -288,6 +299,7 @@ class GuestStatue3D extends QueenStatue3D {
         }
         box.expandByPoint(at);
         spots.push([at.y, uv.getX(i), uv.getY(i)]);
+        if (i % (every * 4) === 0) this.outline.push(at.clone());
       }
     }
     for (const p of this.parts) for (const s of p.spots) s[0] = (s[0] - box.min.y) / (box.max.y - box.min.y);
@@ -347,36 +359,28 @@ class GuestStatue3D extends QueenStatue3D {
   }
   sway(a, go, free, rest) { super.sway(a, go, free * this.fit.sway, rest); }
 
+  setColor(mask, safe, danger) { super.setColor(mask, safe, danger); this.danger = clamp(danger, 0, 1); }
+
   pose(o) {
     super.pose(o);
-    for (const m of this.lids) m.morphTargetInfluences.fill(this.skinPart.uniforms.uBlink.value);
+    // She smiles when she bows, and her brows go up when the light leaves her
+    const f = this.face, ease = o.still ? 1 : 1 - Math.exp(-(o.dt || 0) * 5);
+    f.smile += ((o.still ? 0 : this.bow >= 0 ? 0.62 : 0) - f.smile) * ease;
+    f.worry += ((o.still ? 0 : (this.danger || 0) * 0.9) - f.worry) * ease;
+    f.shut = Math.max(this.skinPart.uniforms.uBlink.value, f.smile * 0.10);
+    for (const m of this.lids) m.userData.shapes.forEach((does, i) => { m.morphTargetInfluences[i] = f[does]; });
+    if (this.portrait && this.bones.head) {                    // on the bench: straight at us, so that both halves can be compared
+      const h = this.bones.head, q = new THREE.Quaternion(), up = new THREE.Quaternion();
+      this.body.updateWorldMatrix(true, true);
+      h.parent.matrixWorld.decompose(new THREE.Vector3(), q, new THREE.Vector3()); this.body.matrixWorld.decompose(new THREE.Vector3(), up, new THREE.Vector3());
+      h.quaternion.copy(q.invert()).multiply(up).multiply(h.userData.rest);
+      for (const e of [this.bones.eye_L, this.bones.eye_R]) if (e) e.quaternion.copy(e.userData.own);
+    }
     if (o.still || !this.byHand.legs || o.phase === undefined || o.phase === null) return;
     // No walk clip: legs and arms swing by hand, enough to judge her by
     const B = this.bones, a = o.phase / WALK_STEP * Math.PI * 2, ahead = Math.cos(a) * o.walk, lift = Math.sin(a) * o.walk;
     this.twist(B.upperLeg_L, -0.40 * ahead, 0, 0); this.twist(B.upperLeg_R, 0.40 * ahead, 0, 0);
     this.twist(B.lowerLeg_L, 0.75 * Math.max(0, -lift), 0, 0); this.twist(B.lowerLeg_R, 0.75 * Math.max(0, lift), 0, 0);
     this.twist(B.upperArm_L, 0.26 * ahead, 0, 0); this.twist(B.upperArm_R, -0.26 * ahead, 0, 0);
-  }
-
-  /* What a person importing her wants to know: [good | note | bad, words] */
-  report(bytes) {
-    const out = [], say = (level, words) => out.push([level, words]), mb = bytes / 1e6, triangles = Math.round(this.parts.reduce((n, p) => n + p.triangles, 0));
-    const list = a => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0]);
-    say(mb > 8 ? 'bad' : mb > 4 ? 'note' : 'good', `File of ${mb.toFixed(1)} MB${mb > 4 ? '. Aim for 4 MB or less, or phones will wait for her' : ''}.`);
-    say(triangles > 120000 ? 'bad' : triangles > 60000 ? 'note' : 'good', `${triangles.toLocaleString('en')} triangles${triangles > 60000 ? '. Aim for 60,000 or fewer' : ''}.`);
-    const sizes = [...this.pictures.values()].map(t => Math.max(t.image.width || 0, t.image.height || 0)), largest = Math.max(0, ...sizes);
-    say(!sizes.length || largest > 2048 ? 'note' : 'good', sizes.length ? `${sizes.length} pictures, the largest ${largest} pixels${largest > 2048 ? '. 2048 is enough' : ''}.` : 'No pictures: she has plain colours only.');
-    const gown = this.parts.some(p => p.used && p.kind === 'gown'), whole = this.parts.some(p => p.used && p.kind === 'whole');
-    say(gown ? 'good' : 'note', gown ? 'Her gown has its own material, so it can take the colour of the glass cleanly.' : whole ? 'Everything is one material. The gown is told apart by its hue; a material of its own would be cleaner.' : 'No material is marked as gown. Choose which one it is below.');
-    if (!this.joints) return [...out, ['bad', 'No skeleton: she glides like a statue. She needs bones and a walk.']];
-    const words = { hips: 'hips', spine: 'spine', neck: 'neck', head: 'head', upperArm_L: 'arms', upperLeg_L: 'legs', foot_L: 'feet' }, lacks = Object.keys(words).filter(b => !this.known.includes(b)).map(b => words[b]);
-    say(lacks.length ? 'bad' : 'good', lacks.length ? `${this.joints} bones, but none known as ${list(lacks)}.` : `${this.joints} bones, all the main ones known.`);
-    for (const [k, words, without] of [['Walk', 'Walk clip', 'No walk clip: her legs and arms are swung by hand.'], ['Idle', 'Standing clip', 'No standing clip: her arms are lowered by hand.'], ['Curtsy', 'Curtsy clip', 'No curtsy clip: she will not bow on the title screen.']])
-      say(this.clipsFound[k] ? 'good' : k === 'Curtsy' ? 'note' : 'bad', this.clipsFound[k] ? `${words}: “${this.clipsFound[k]}”${k === 'Walk' && this.stride.count > 1 ? `, ${this.stride.count} strides long` : ''}.` : without);
-    say(this.known.includes('eye_L') ? 'good' : 'note', this.known.includes('eye_L') ? 'Her eyes can turn.' : 'No eye bones: she turns her head but her eyes stay fixed.');
-    say(this.lids.length ? 'good' : 'note', this.lids.length ? 'She can blink.' : 'No blink shape: her eyes never shut.');
-    const trails = ['skirt', 'sleeve', 'braid'].filter(k => this.known.some(b => b.startsWith(k)));
-    say(trails.length ? 'good' : 'note', trails.length ? `Bones that trail behind her: ${list(trails)}.` : 'No bones for skirt, sleeves or braids: they move only as the clips move them.');
-    return out;
   }
 }

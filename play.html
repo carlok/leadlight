@@ -210,7 +210,7 @@
         <li><a href="https://github.com/vitthorio" target="_blank" rel="noopener"><b>Vittorio Perassi</b><span>github.com/vitthorio</span></a></li>
         <li><a href="https://github.com/carlok" target="_blank" rel="noopener"><b>Carlo Perassi</b><span>github.com/carlok</span></a></li>
       </ul>
-      <p>The hall and its glass are drawn by the program itself. The Queen is a 3D model made for this game, and her picture in the window is cut from it. The music is an original tune in the form of an estampie, a medieval dance, for harp, recorder, vielle and frame drum.</p>
+      <p>The hall and its glass are drawn by the program itself. The Queen is a 3D model made for this game, and her picture in the window is cut from it. Her face was designed with ICT-FaceKit, by the USC Institute for Creative Technologies, under the MIT licence. The music is an original tune in the form of an estampie, a medieval dance, for harp, recorder, vielle and frame drum.</p>
       <p>Typefaces: Grenze Gotisch by Omnibus-Type and Almendra by Ana Sanfelippo, both under the SIL Open Font License. 3D drawing: Three.js, under the MIT licence.</p>
     </div>
   </dialog>
@@ -255,6 +255,7 @@
         <span>The lady<small>Who walks the hall</small></span>
         <select id="opt-lady">
           <option value="queen">The Queen</option>
+          <option value="first">The first Queen</option>
           <option value="glass">The glass girl</option>
         </select>
       </label>
@@ -327,6 +328,7 @@
   <script defer src="js/render/shaders/her-window.glsl.js"></script>
   <script defer src="js/render/shaders/figure.glsl.js"></script>
   <script defer src="js/render/shaders/queen.glsl.js"></script>
+  <script defer src="js/render/shaders/guest.glsl.js"></script>
   <script defer src="js/render/shaders/floor.glsl.js"></script>
   <script defer src="js/render/shaders/glass.glsl.js"></script>
   <script defer src="js/render/shaders/post.glsl.js"></script>
@@ -339,9 +341,10 @@
   <script defer src="js/render/sculpt.js"></script>
   <script defer src="js/render/figure.js"></script>
   <script defer src="js/render/statue.js"></script>
-  <script defer src="js/assets/queen.glb.js"></script>
+  <script defer src="js/assets/lady.glb.js"></script>
   <script defer src="js/render/glb.js"></script>
   <script defer src="js/render/queen.js"></script>
+  <script defer src="js/render/guest.js"></script>
   <script defer src="js/render/particles.js"></script>
   <script defer src="js/render/post.js"></script>
   <script defer src="js/render/camera.js"></script>

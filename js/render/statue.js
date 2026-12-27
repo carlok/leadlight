@@ -29,7 +29,7 @@ function shardGeometry(rnd, size) {
   return g;
 }
 
-const SHARDS = 64;
+const SHARDS = 96;
 const EYES_OPEN = 0.80;
 const ELBOW = 0.34;        // how far the arms are bent when she stands
 
@@ -244,6 +244,12 @@ class CrystalStatue3D {
     this.light.intensity = (safe ? 0.42 : 0.10) + flash * 0.5;
   }
 
+  /* Where a splinter sits when she faces this way, and the way it flies when she breaks: out from her middle */
+  splinter(p, yaw, i) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), x = p.homePos.x * c + p.homePos.z * s, z = p.homePos.z * c - p.homePos.x * s;
+    return { x, z, away: Math.atan2(z, x) + ((i * 37) % 11 - 5) * 0.09, far: 0.62 + ((i * 29) % 13) * 0.06 };
+  }
+
   launchFailBreak(state) {
     this.mode = 'fail';
     this.bodyGroup.visible = false;
@@ -252,13 +258,10 @@ class CrystalStatue3D {
     this.root.position.set(0, 0, 0);
     this.root.rotation.set(0, 0, 0);
     this.root.scale.set(1, 1, 1);
-    const cosY = Math.cos(state.yaw), sinY = Math.sin(state.yaw);
 
     this.pieces.forEach((p, idx) => {
-      const rx = p.homePos.x * cosY + p.homePos.z * sinY;
-      const rz = -p.homePos.x * sinY + p.homePos.z * cosY;
-      p.wPos.set(cx + rx, p.homePos.y + state.jumpHeight, cz + rz);
-      const ang = (idx / this.pieces.length) * Math.PI * 2 + (idx % 3) * 0.4;
+      const { x, z, away: ang } = this.splinter(p, state.yaw, idx);
+      p.wPos.set(cx + x, p.homePos.y + state.jumpHeight, cz + z);
       const spd = 1.2 + ((idx * 29) % 11) * 0.24;
       p.vel.set(Math.cos(ang) * spd, 1.6 + ((idx * 17) % 10) * 0.34, Math.sin(ang) * spd);
       p.angVel.set(
@@ -352,12 +355,11 @@ class CrystalStatue3D {
       this.root.scale.set(1, 1, 1);
       this.root.visible = state.winTime < 1.38;
       this.pieces.forEach((p, idx) => {      // every splinter to its own place in the lead
-        const ang = (idx / this.pieces.length) * Math.PI * 2;
-        const spread = Math.sin(winP * Math.PI) * 0.95;
+        const { x, z, away, far } = this.splinter(p, state.yaw * (1 - ease), idx), spread = Math.sin(winP * Math.PI) * far;
         p.mesh.position.set(
-          ox + (rx + p.homePos.x - ox) * ease + Math.cos(ang) * spread,
+          ox + (rx - ox) * ease + x + Math.cos(away) * spread,
           p.homePos.y + home.feet * ease + arc,
-          oz + (rz - oz) * ease + Math.sin(ang) * spread * 0.6
+          oz + (rz - oz) * ease + z * (1 - ease) + Math.sin(away) * spread * 0.6
         );
         p.mesh.rotation.set(p.homeRot.x + (1 - ease) * idx * 0.6, p.homeRot.y + (1 - ease) * 4.5, p.homeRot.z);
         p.mesh.scale.set(1, 1, 1 - ease * 0.6);
@@ -379,12 +381,11 @@ class CrystalStatue3D {
       this.root.rotation.set(0, 0, 0);
       this.root.scale.set(1, 1, 1);
       this.pieces.forEach((p, idx) => {
-        const ang = (idx / this.pieces.length) * Math.PI * 2;
-        const radSp = burst * (reducedMotion ? 0.35 : 0.95);
+        const { x, z, away, far } = this.splinter(p, state.yaw, idx), radSp = burst * (reducedMotion ? 0.35 : far);
         p.mesh.position.set(
-          ox + (cx - ox) * ease + Math.cos(ang) * radSp,
+          ox + (cx - ox) * ease + x + Math.cos(away) * radSp,
           Math.max(0.06, p.homePos.y + Math.sin(burst * Math.PI * 0.8) * 0.48 - burst * 0.2),
-          oz + (cz - oz) * ease + Math.sin(ang) * radSp
+          oz + (cz - oz) * ease + z + Math.sin(away) * radSp
         );
         p.mesh.rotation.set(p.homeRot.x + burst * (idx % 2 ? 3.2 : -3.2), p.homeRot.y + burst * 4.0, p.homeRot.z + burst * 2.1);
         p.mesh.scale.set(1, 1, 1);
