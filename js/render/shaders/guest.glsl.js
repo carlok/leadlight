@@ -95,8 +95,8 @@ void main() {
     m.skin = uKind == ${GUEST.WHOLE} ? 0.7 * (1.0 - gown) * step(0.18, tex.r - tex.b) : 0.0;
     m.emit = uGlow * (0.16 + 0.34 * smoothstep(0.85, 0.0, vP.y)) * pile * gown;
   } else m.metal *= 0.6;
-  m.alb *= vShade;
-  gl_FragColor = vec4(min(lightHer(P, N, G, V, T, m, ao), vec3(24.0)), solid);
+  m.alb *= clamp(vShade, 0.0, 1.0);                             // on the rim of a thin triangle it can be read from outside, far below nought
+  gl_FragColor = vec4(clamp(lightHer(P, N, G, V, T, m, ao), vec3(0.0), vec3(12.0)), solid);
 }`;
 
 /* The same as flat paint, for her picture in the window */

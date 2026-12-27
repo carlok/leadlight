@@ -175,7 +175,7 @@ void main() {
     m.emit = uGlow * 0.7 * jewel;
     m.metal *= 0.5; m.alb *= 1.0 + 0.5 * orm.y;                           // gold with candles all round it, not in a dark room
   }
-  m.alb *= vShade;
+  m.alb *= clamp(vShade, 0.0, 1.0);                             // on the rim of a thin triangle it can be read from outside, far below nought
 
-  gl_FragColor = vec4(min(lightHer(P, N, G, V, T, m, ao), vec3(24.0)), 1.0);
+  gl_FragColor = vec4(clamp(lightHer(P, N, G, V, T, m, ao), vec3(0.0), vec3(12.0)), 1.0);
 }`;

@@ -309,5 +309,5 @@ void main() {
     N = normalize(N + (weave - 0.5) * 0.10 - (cross(dFdy(P), N) * dg.x + cross(N, dFdx(P)) * dg.y) * 0.35 / max(length(dFdx(P)) * length(dFdy(P)), 1e-7) * 0.0012);
   }
 
-  gl_FragColor = vec4(min(lightHer(P, N, G, V, T, m, ao), vec3(24.0)), 1.0);
+  gl_FragColor = vec4(clamp(lightHer(P, N, G, V, T, m, ao), vec3(0.0), vec3(12.0)), 1.0);
 }`;

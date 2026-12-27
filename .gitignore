@@ -3,3 +3,6 @@
 # The first version keeps its own git history: see the branch "old"
 /old/
 models/
+
+# The tale as a film, too large for the repository
+/film/
