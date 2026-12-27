@@ -73,7 +73,7 @@ class GuestStatue3D extends QueenStatue3D {
           uBase: { value: new THREE.Vector4(...or(p.baseColorFactor, [1, 1, 1, 1])) },
           uPbr: { value: new THREE.Vector2(or(p.roughnessFactor, 1), or(p.metallicFactor, 1)) },
           uHas: { value: new THREE.Vector3(relief ? 1 : 0, relief ? or(relief.scale, 1) : 1, p.metallicRoughnessTexture ? 1 : 0) },
-          uCut: { value: mode === 'OPAQUE' ? -1 : mode === 'MASK' ? or(d.alphaCutoff, 0.5) : 0.35 },
+          uCut: { value: mode === 'OPAQUE' ? -1 : mode === 'MASK' ? or(d.alphaCutoff, 0.5) : 2 },
           uCloth: { value: new THREE.Color(1, 1, 1) }, uHue: { value: new THREE.Vector2(1, 2) },
           tColor: { value: picture(p.baseColorTexture) }, tRelief: { value: picture(relief) }, tOrm: { value: picture(p.metallicRoughnessTexture) },
         },
@@ -186,7 +186,7 @@ class GuestStatue3D extends QueenStatue3D {
   readUv(i, count, shift) {
     const out = new Float32Array(count * 2);
     if (i === undefined) return out;
-    const { array } = this.glb.accessor(i), k = array instanceof Uint8Array ? 1 / 255 : array instanceof Uint16Array ? 1 / 65535 : 1;
+    const array = this.glb.numbers(i), k = array instanceof Uint8Array ? 1 / 255 : array instanceof Uint16Array ? 1 / 65535 : 1;
     const { offset = [0, 0], scale = [1, 1], rotation = 0 } = shift || {}, c = Math.cos(rotation), s = Math.sin(rotation);
     for (let n = 0; n < count; n++) {
       const u = array[n * 2] * k * scale[0], v = array[n * 2 + 1] * k * scale[1];

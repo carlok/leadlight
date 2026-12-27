@@ -54,7 +54,7 @@ uniform vec3 uGlow;
 uniform vec4 uBase;           // colour and opacity the file gives
 uniform vec2 uPbr;            // roughness, metal
 uniform vec3 uHas;            // relief and its depth, roughness map
-uniform float uCut;           // less opaque than this is a hole
+uniform float uCut;           // less opaque than this is a hole; above 1, every opacity counts
 uniform sampler2D tColor;
 uniform sampler2D tRelief;
 uniform sampler2D tOrm;
@@ -66,11 +66,13 @@ vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
 
 void main() {
   vec4 tex = texture2D(tColor, vUv);
-  float solid = uCut < 0.0 ? 1.0 : clamp((tex.a * uBase.a - uCut) / max(fwidth(tex.a), 0.02) + 0.5, 0.0, 1.0);
+  float solid = uCut < 0.0 ? 1.0 : uCut > 1.0 ? clamp(tex.a * uBase.a * 1.15 + (ign(gl_FragCoord.xy) - 0.5) * 0.22 - 0.06, 0.0, 1.0) : clamp((tex.a * uBase.a - uCut) / max(fwidth(tex.a), 0.02) + 0.5, 0.0, 1.0);
   if (solid <= 0.0) discard;
   vec3 P = vP, N = normalize(vN), V = normalize(cameraPosition - P);
-  if (dot(N, V) < 0.0) N = -N;
-  vec3 G = N, a = dFdx(P), b = dFdy(P), bp = cross(b, N), ap = cross(N, a);
+  vec3 a = dFdx(P), b = dFdy(P), flat3 = cross(a, b);
+  if (dot(N, flat3) * dot(flat3, V) < 0.0) N = -N;               // the side of the surface we look at
+  N = normalize(N + V * max(0.04 - dot(N, V), 0.0));
+  vec3 G = N, bp = cross(b, N), ap = cross(N, a);
   vec2 s = dFdx(vUv), t = dFdy(vUv);
   vec3 U = bp * s.x + ap * t.x, W = bp * s.y + ap * t.y, T = dot(W, W) > 1e-16 ? normalize(W) : vec3(0.0, 1.0, 0.0);
   if (uHas.x > 0.5) {

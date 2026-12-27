@@ -27,10 +27,9 @@ const FIGURE_KEYS = {
 
 const EYE_AT = { x: 0.0315, y: 1.5692, z: 0.072 };
 
-/* arm: how far this point follows the arm bones, 0 to 1. ball: it belongs to an eyeball. */
-function shapeQueen([x, y, z], arm, ball) {
+/* Waist, hips and bust. arm: how far this point follows the arm bones, 0 to 1. */
+function shapeBody([x, y, z], arm) {
   const side = Math.sign(x), t = 1 - arm;
-
   if (y < 1.48) {
     x *= 1 + (along(FIGURE_KEYS.wide, y) - 1) * t;
     z = -0.01 + (z + 0.01) * (1 + (along(FIGURE_KEYS.deep, y) - 1) * t) + along(FIGURE_KEYS.bow, y) * t;
@@ -39,6 +38,13 @@ function shapeQueen([x, y, z], arm, ball) {
     z -= 0.010 * bell(y - 0.90, 0.075) * ramp(-0.02, -0.08, z) * t;
     x -= side * 0.012 * arm;
   }
+  return [x, y, z];
+}
+
+/* ball: this point belongs to an eyeball */
+function shapeQueen(point, arm, ball) {
+  let [x, y, z] = shapeBody(point, arm);
+  const side = Math.sign(x);
   if (y < 1.40) return [x, y, z];
 
   // Neck
@@ -81,4 +87,4 @@ function shapeQueen([x, y, z], arm, ball) {
   return [x, y, z];
 }
 
-if (typeof module !== 'undefined') module.exports = { shapeQueen };
+if (typeof module !== 'undefined') module.exports = { shapeQueen, shapeBody, ramp, bell };

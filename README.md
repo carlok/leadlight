@@ -57,6 +57,13 @@ She will need:
 
 For her face, eye bones let her look about and shapes called `eyeBlinkLeft` and `eyeBlinkRight` let her blink. Bones in the skirt, sleeves and braids let them trail behind her.
 
+Two tools soften and shrink one such model, `lady1.glb`: a smaller nose, a slimmer jaw, larger eyes and higher brows (the numbers are in `tools/lady-shape.js`), and 4.2 MB instead of 8.7. Models tried this way live in `models/`, which stays out of the repository.
+
+```bash
+node tools/lady-pictures.mjs path/to/lady1.glb path/to/pictures      # needs Chromium: run it in the Playwright image
+PICTURES_FROM=path/to/pictures node tools/pack-lady.cjs path/to/lady1.glb models/lady1-soft.glb
+```
+
 ## Credits
 
 Developed by [Vittorio Perassi](https://github.com/vitthorio) and [Carlo Perassi](https://github.com/carlok).

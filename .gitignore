@@ -2,3 +2,4 @@
 
 # The first version keeps its own git history: see the branch "old"
 /old/
+models/

@@ -182,7 +182,7 @@ class CathedralRenderer {
     const night = state.night || 0;                    // the tale lets the sun go right down
     const day = (1 - 0.38 * smoothstepJS(0.84, 1, t)) * failDim * (1 - 0.94 * night);
     const power = SUN_POWER * day * (moon ? 0.86 : 1) * (1 + winGlow * 0.35);
-    u.uSunCol.value.set(...mix3(key, [0.62, 0.84, 1.40], night)).multiplyScalar(power);
+    u.uSunCol.value.set(...mix3(key, [0.62, 0.84, 1.40], night)).multiplyScalar(this.rig.shot && this.rig.shot.shade ? 0 : power);      // a portrait in the shade
 
     const amb = (moon ? 0.066 : 0.078) * (0.55 + 0.45 * day) * (1 + winGlow * 0.8);
     u.uAmbUp.value.set(...(moon ? [0.62, 0.80, 1.25] : [0.80, 0.92, 1.18])).multiplyScalar(amb);

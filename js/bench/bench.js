@@ -60,15 +60,15 @@
       const span = 7, s = (clock * 1.5) % (span * 2);
       state.moving = true; state.walkPhase += dt * 8.2 * 0.62;
       state.x = s < span ? 4.5 + s : 4.5 + span * 2 - s; state.y = 8.5; state.yaw = s < span ? Math.PI / 2 : -Math.PI / 2;
-    } else { state.x = 8; state.y = 9.6; state.yaw = Math.PI; }                        // towards the window, out of the hard sun
+    } else { state.x = 8; state.y = 9.6; state.yaw = Math.PI; }                        // towards the window, in its soft light
     state.underLight = lightAt(state.level, state.x, state.y, state.t) || colour;
     const x = state.x - 8, z = state.y, a = (walking ? 0 : state.yaw) + (v.yaw || 0) + drag.yaw, d = v.dist * drag.zoom, y = v.look === 'eyes' ? EYE_HEIGHT - 0.03 : v.look;
     const pos = [x + Math.sin(a) * Math.cos(drag.pitch) * d, Math.max(0.12, y + Math.sin(drag.pitch) * d), z + Math.cos(a) * Math.cos(drag.pitch) * d];
     renderer.statue.gaze = id === 'face' || id === 'half' ? new THREE.Vector3(...pos) : null;
-    const lamp = candle ? [x + Math.sin(a + 0.9) * 1.25, 1.75, z + Math.cos(a + 0.9) * 1.25, 0, 1.75, 1.12, 0.62] : null;
+    const lamp = candle ? [x + Math.sin(a + 0.9) * 1.25, 1.75, z + Math.cos(a + 0.9) * 1.25, 0, 1.75, walking ? 1.12 : 1.45, 0.62] : null;
     // The panel covers the right of the picture: move the camera so that she stands in the middle of the rest
     const wide = innerWidth > innerHeight ? panel.offsetWidth / innerWidth * d * Math.tan(v.fov * Math.PI / 360) * innerWidth / innerHeight : 0, across = [Math.cos(a) * wide, 0, -Math.sin(a) * wide];
-    return { key: 'bench', cut: true, pos: pos.map((n, i) => n + across[i]), look: [x + across[0], y, z + across[2]], fov: v.fov, base: 0.8, lamp };
+    return { key: 'bench', cut: true, pos: pos.map((n, i) => n + across[i]), look: [x + across[0], y, z + across[2]], fov: v.fov, base: 0.8, lamp, shade: !walking && id !== 'back' };
   }
 
   function choose(id) {
