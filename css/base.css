@@ -10,6 +10,10 @@
   --serif: "Almendra", Luminari, Palatino, Georgia, serif;
   --gap: 12px;            /* distance of the interface from the screen edges */
   --tap: 40px;            /* smallest control */
+  --safe-top: env(safe-area-inset-top, 0px);         /* rounded corners and notches; phone.html sets */
+  --safe-right: env(safe-area-inset-right, 0px);     /* these itself when it turns the game */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 @media (pointer: coarse) { :root { --tap: 44px; } }
 
@@ -55,6 +59,12 @@ html, body {
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.92);
   overflow: hidden;
 }
+
+/* A still of the title until the hall itself is ready */
+#stage-wrap { background: #0b0c14 url("../img/poster.webp") 50% 30% / cover no-repeat; }
+body.ready #stage-wrap { background-image: none; }
+#gl { opacity: 0; transition: opacity 0.7s ease; }
+body.ready #gl { opacity: 1; }
 
 #gl {
   width: 100%;

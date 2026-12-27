@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Leadlight</title>
+  <meta name="description" content="Leadlight on a phone: walk the Queen home through the coloured light before the sun sets." />
+  <meta name="theme-color" content="#040509" />
+  <meta name="robots" content="noindex" />
+  <link rel="canonical" href="play.html" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="img/icon-180.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #040509; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+    #game { position: fixed; top: 0; left: 0; border: 0; transform-origin: 0 0; background: #040509; }
+    #edges { position: fixed; visibility: hidden; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  </style>
+</head>
+<body>
+  <!-- The game is a landscape picture. Held upright, the phone shows it turned on its side as one
+       piece, so its layout, its menus and every touch turn with it. See js/ui/phone.js. -->
+  <main><iframe id="game" title="Leadlight, the game" allow="fullscreen; autoplay" allowfullscreen></iframe></main>
+  <div id="edges" aria-hidden="true"></div>
+  <script src="js/ui/phone.js"></script>
+</body>
+</html>

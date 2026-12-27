@@ -6,7 +6,7 @@
   display: none;
   align-items: flex-end;
   justify-content: center;
-  padding: 24px 24px max(26px, env(safe-area-inset-bottom));
+  padding: 24px 24px max(26px, var(--safe-bottom));
   pointer-events: none;
 }
 #tale-ui.active { display: flex; }
@@ -76,14 +76,14 @@
 
 #tale-skip {
   position: absolute;
-  top: max(var(--gap), env(safe-area-inset-top));
-  right: max(var(--gap), env(safe-area-inset-right));
+  top: max(var(--gap), var(--safe-top));
+  right: max(var(--gap), var(--safe-right));
   pointer-events: auto;
   background: rgba(9, 10, 17, 0.78);
 }
 
 @media (max-width: 560px) {
-  #tale-ui { padding: 12px 12px max(14px, env(safe-area-inset-bottom)); }
+  #tale-ui { padding: 12px 12px max(14px, var(--safe-bottom)); }
   .vellum { padding: 16px 18px 8px; }
   #tale-text { min-height: 6.8em; }
   #tale-text::first-letter { font-size: 46px; }

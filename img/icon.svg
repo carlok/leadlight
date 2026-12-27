@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0b0a12"/>
+  <clipPath id="a"><path d="M150 436V214C150 146 196 96 256 66c60 30 106 80 106 148v222z"/></clipPath>
+  <g clip-path="url(#a)" stroke="#0b0a12" stroke-width="9" stroke-linejoin="round">
+    <path fill="#3a62c4" d="M150 60h106v130l-52 36-54-20z"/>
+    <path fill="#4f7be0" d="M362 60H256v130l52 36 54-20z"/>
+    <path fill="#2f8f63" d="M150 206l54 20-14 110-40 24z"/>
+    <path fill="#3aa876" d="M362 206l-54 20 14 110 40 24z"/>
+    <path fill="#e8a52c" d="M150 360l40-24-26 100h-14z"/>
+    <path fill="#f2b947" d="M362 360l-40-24 26 100h14z"/>
+    <circle cx="256" cy="190" r="58" fill="#f0b53e"/>
+    <path fill="#c4152c" d="M256 232c-34 0-52 22-54 50l-38 154h92z"/>
+    <path fill="#e3283f" d="M256 232c34 0 52 22 54 50l38 154h-92z"/>
+    <path fill="#8f0f22" d="M238 300h36l14 136h-64z"/>
+    <path fill="#f6dcc4" d="M256 160c20 0 30 14 30 34 0 24-14 42-30 42s-30-18-30-42c0-20 10-34 30-34z"/>
+    <path fill="#ffd56a" d="M222 172l-6-42 22 16 18-26 18 26 22-16-6 42c-20-10-48-10-68 0z"/>
+  </g>
+  <path d="M150 436V214C150 146 196 96 256 66c60 30 106 80 106 148v222z" fill="none" stroke="#d9b987" stroke-width="16"/>
+</svg>

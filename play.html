@@ -3,8 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Leadlight 3D</title>
+  <title>Leadlight: play</title>
+  <meta name="description" content="A puzzle in a cathedral of coloured light. Walk the Queen across the floor inside her own colour, and be home in the window before the sun sets." />
   <meta name="theme-color" content="#040509" />
+  <script>
+    /* Phones play inside phone.html, which turns the game to landscape */
+    if (window === window.top && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600) location.replace('phone.html' + location.search);
+  </script>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="img/icon-180.png" />
+  <link rel="preload" as="image" href="img/poster.webp" fetchpriority="high" />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/base.css" />
@@ -123,8 +133,8 @@
       <p class="subtitle">The tale of the queen in the window</p>
       <p class="pitch">Walk in your own colour. Be home before the sun sets.</p>
       <div class="title-actions">
-        <button class="enter-btn" id="btn-enter" type="button">Begin</button>
-        <button class="secondary-btn" id="btn-skip-intro" type="button">Skip the tale</button>
+        <button class="enter-btn" id="btn-enter" type="button" disabled>Lighting the candles…</button>
+        <button class="secondary-btn" id="btn-skip-intro" type="button" disabled>Skip the tale</button>
       </div>
       <h2 class="rule">The hours</h2>
       <div class="title-hours" id="title-hours" role="group" aria-label="Choose an hour"></div>
@@ -247,6 +257,13 @@
           <option value="low">Fast</option>
         </select>
       </label>
+      <label class="setting-row" id="row-way" hidden>
+        <span>On a phone<small>Sideways fills the screen, upright leaves room for your thumb</small></span>
+        <select id="opt-way">
+          <option value="sideways">Sideways</option>
+          <option value="upright">Upright</option>
+        </select>
+      </label>
       <label class="setting-row">
         <span>Patterns on coloured light<small>Chevrons for red, dots for green, waves for blue, with crisp edges</small></span>
         <input type="checkbox" id="opt-bold-motifs" />
@@ -288,42 +305,43 @@
   </dialog>
 
   <!-- Plain scripts in dependency order, not modules: modules do not load from file:// -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/game/rules.js"></script>
-  <script src="js/game/levels.js"></script>
-  <script src="js/game/sim.js"></script>
-  <script src="js/game/solver.js"></script>
-  <script src="js/game/light-watch.js"></script>
-  <script src="js/audio/soundtrack.js"></script>
-  <script src="js/render/shaders/common.glsl.js"></script>
-  <script src="js/render/shaders/bake.glsl.js"></script>
-  <script src="js/render/shaders/surface.glsl.js"></script>
-  <script src="js/render/shaders/her-window.glsl.js"></script>
-  <script src="js/render/shaders/figure.glsl.js"></script>
-  <script src="js/render/shaders/queen.glsl.js"></script>
-  <script src="js/render/shaders/floor.glsl.js"></script>
-  <script src="js/render/shaders/glass.glsl.js"></script>
-  <script src="js/render/shaders/post.glsl.js"></script>
-  <script src="js/render/bake.js"></script>
-  <script src="js/render/materials.js"></script>
-  <script src="js/render/geometry.js"></script>
-  <script src="js/render/cathedral.js"></script>
-  <script src="js/render/her-window.js"></script>
-  <script src="js/render/level-set.js"></script>
-  <script src="js/render/sculpt.js"></script>
-  <script src="js/render/figure.js"></script>
-  <script src="js/render/statue.js"></script>
-  <script src="js/assets/queen.glb.js"></script>
-  <script src="js/render/glb.js"></script>
-  <script src="js/render/queen.js"></script>
-  <script src="js/render/particles.js"></script>
-  <script src="js/render/post.js"></script>
-  <script src="js/render/camera.js"></script>
-  <script src="js/render/renderer.js"></script>
-  <script src="js/story/tale.js"></script>
-  <script src="js/ui/progress.js"></script>
-  <script src="js/ui/hud.js"></script>
-  <script src="js/ui/input.js"></script>
-  <script src="js/main.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script defer src="js/game/rules.js"></script>
+  <script defer src="js/game/levels.js"></script>
+  <script defer src="js/game/sim.js"></script>
+  <script defer src="js/game/solver.js"></script>
+  <script defer src="js/game/light-watch.js"></script>
+  <script defer src="js/audio/soundtrack.js"></script>
+  <script defer src="js/render/shaders/common.glsl.js"></script>
+  <script defer src="js/render/shaders/bake.glsl.js"></script>
+  <script defer src="js/render/shaders/surface.glsl.js"></script>
+  <script defer src="js/render/shaders/her-window.glsl.js"></script>
+  <script defer src="js/render/shaders/figure.glsl.js"></script>
+  <script defer src="js/render/shaders/queen.glsl.js"></script>
+  <script defer src="js/render/shaders/floor.glsl.js"></script>
+  <script defer src="js/render/shaders/glass.glsl.js"></script>
+  <script defer src="js/render/shaders/post.glsl.js"></script>
+  <script defer src="js/render/bake.js"></script>
+  <script defer src="js/render/materials.js"></script>
+  <script defer src="js/render/geometry.js"></script>
+  <script defer src="js/render/cathedral.js"></script>
+  <script defer src="js/render/her-window.js"></script>
+  <script defer src="js/render/level-set.js"></script>
+  <script defer src="js/render/sculpt.js"></script>
+  <script defer src="js/render/figure.js"></script>
+  <script defer src="js/render/statue.js"></script>
+  <script defer src="js/assets/queen.glb.js"></script>
+  <script defer src="js/render/glb.js"></script>
+  <script defer src="js/render/queen.js"></script>
+  <script defer src="js/render/particles.js"></script>
+  <script defer src="js/render/post.js"></script>
+  <script defer src="js/render/camera.js"></script>
+  <script defer src="js/render/renderer.js"></script>
+  <script defer src="js/story/tale.js"></script>
+  <script defer src="js/ui/phone-link.js"></script>
+  <script defer src="js/ui/progress.js"></script>
+  <script defer src="js/ui/hud.js"></script>
+  <script defer src="js/ui/input.js"></script>
+  <script defer src="js/main.js"></script>
 </body>
 </html>

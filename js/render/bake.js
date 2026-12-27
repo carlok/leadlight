@@ -42,7 +42,7 @@ function bakeStone(gl) {
 function bakeFloor(gl) {
   const pass = new FullscreenPass(BAKE_FLOOR_FS, { uOut: { value: 0 } });
   const maps = [0, 1].map(out => {
-    const rt = makeBakeTarget(3072, 1728, gl);
+    const rt = ON_PHONE ? makeBakeTarget(2048, 1152, gl) : makeBakeTarget(3072, 1728, gl);
     pass.uniforms.uOut.value = out;
     pass.render(gl, rt);
     return rt.texture;

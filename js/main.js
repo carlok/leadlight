@@ -1,10 +1,17 @@
 'use strict';
 
-window.addEventListener('load', () => {
-  if (typeof THREE === 'undefined') {
-    document.body.innerHTML = '<div class="load-error">Unable to load the Three.js library. Check your connection and reload.</div>';
-    return;
+/* Let the title be painted before the heavy work begins */
+window.addEventListener('load', () => requestAnimationFrame(() => setTimeout(() => {
+  const giveUp = why => { document.body.innerHTML = `<main class="load-error"><h1>Leadlight</h1><p>${why}</p><p><a href="index.html">Back to the front page</a></p></main>`; };
+  if (typeof THREE === 'undefined') return giveUp('Three.js, the library that draws the hall, did not load. Check your connection and reload.');
+  try { bootLeadlight(); }
+  catch (e) {
+    console.error(e);
+    giveUp(/webgl/i.test(String(e)) ? 'The hall is drawn with WebGL, and this browser has it switched off or does not have it.' : 'Something broke while the hall was being built. Reloading may help.');
   }
+}, 0)));
+
+function bootLeadlight() {
 
   /* =========================================================================
    * 8. BOOTSTRAP, CUTSCENES (INTRO, FAIL BREAK, ENDING) & MAIN LOOP
@@ -266,7 +273,10 @@ window.addEventListener('load', () => {
     });
   }
   const firstTime = () => resumeIndex() < 0;
-  btnEnter.onclick = () => { if (firstTime()) startTale(() => enterGame(0)); else enterGame(resumeIndex()); };
+  btnEnter.disabled = document.getElementById('btn-skip-intro').disabled = false;
+  btnEnter.onclick = () => {
+    PhoneLink.ask({ fill: true });                    // Android goes full screen and turns; an iPhone is turned already
+     if (firstTime()) startTale(() => enterGame(0)); else enterGame(resumeIndex()); };
   btnSkipIntro.onclick = () => { if (firstTime()) enterGame(0); else startTale(showTitle); };
   document.getElementById('btn-tale').onclick = () => {
     const back = inAttract ? showTitle : (i => () => enterGame(i))(levelIndex);
@@ -386,13 +396,22 @@ window.addEventListener('load', () => {
 
   const btnFull = document.getElementById('btn-full');
   btnFull.hidden = !document.fullscreenEnabled;
+  const showFull = on => { btnFull.firstChild.textContent = on ? 'Leave full screen' : 'Full screen'; };
   function toggleFull() {
     if (btnFull.hidden) return;
+    if (PhoneLink.inside) return PhoneLink.ask({ fill: !PhoneLink.full });
     const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     if (done && done.catch) done.catch(() => hud.say('This browser did not allow full screen'));
   }
   btnFull.onclick = toggleFull;
-  document.addEventListener('fullscreenchange', () => { btnFull.firstChild.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; });
+  document.addEventListener('fullscreenchange', () => { if (!PhoneLink.inside) showFull(document.fullscreenElement); });
+
+  // On a phone: held sideways or upright
+  const optWay = document.getElementById('opt-way');
+  document.getElementById('row-way').hidden = !PhoneLink.inside;
+  optWay.onchange = () => PhoneLink.ask({ way: optWay.value });
+  PhoneLink.onChange = () => { optWay.value = PhoneLink.way; showFull(PhoneLink.full); };
+  PhoneLink.start();
 
   // The four views, as radio buttons in the menu
   document.getElementById('view-choice').innerHTML = VIEWS.map(v => `<label><input type="radio" name="view" value="${v.id}"><span>${v.name}</span></label>`).join('');
@@ -412,7 +431,7 @@ window.addEventListener('load', () => {
   optLady.value = renderer.lady;
   optLady.onchange = () => { optLady.value = renderer.setLady(optLady.value); Progress.set('lady', renderer.lady); };
   optQuality.value = opts.quality;
-  optQuality.onchange = () => { opts.quality = optQuality.value; Progress.set('quality', opts.quality); resScale = opts.quality === 'low' ? 0.65 : 1; syncSize(); };
+  optQuality.onchange = () => { opts.quality = optQuality.value; Progress.set('quality', opts.quality); resScale = opts.quality === 'low' ? FLOOR_SCALE : 1; syncSize(); };
   optLook.value = String(Math.round(opts.look * 100));
   optLook.oninput = () => { opts.look = Number(optLook.value) / 100; Progress.set('look', opts.look); };
   for (const name of ['music', 'effects']) {
@@ -480,11 +499,12 @@ window.addEventListener('load', () => {
   /* Skip the rest of the homecoming once it has been seen */
   function hurryHome() { if (state.won && state.winTime > 1.2) state.winTime = Math.max(state.winTime, 3.35); }
 
-  let resScale = opts.quality === 'low' ? 0.65 : 1.0, raiseAfter = 0, patience = 20000, smoothMs = 16.6, lastResizeCheck = 0;
+  const FLOOR_SCALE = ON_PHONE ? 0.5 : 0.65;          // how far the picture may shrink to keep up
+  let resScale = opts.quality === 'low' ? FLOOR_SCALE : ON_PHONE && opts.quality === 'auto' ? 0.8 : 1.0, raiseAfter = 0, patience = 20000, smoothMs = 16.6, lastResizeCheck = 0;
   function syncSize() {
     const rect = canvas.getBoundingClientRect();
     // Past 2560 pixels across the extra detail is invisible and only costs frames
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, 2560 / Math.max(1, rect.width));
+    const dpr = Math.min(window.devicePixelRatio || 1, ON_PHONE ? 1.75 : 2, 2560 / Math.max(1, rect.width));
     renderer.resize(
       Math.max(480, Math.round(rect.width * dpr * resScale)),
       Math.max(270, Math.round(rect.height * dpr * resScale))
@@ -513,13 +533,13 @@ window.addEventListener('load', () => {
   /* The title card covers the left of a wide screen and the bottom of a tall one: aim past her */
   function frameBesideCard(shot) {
     if (rig.aspect > 1.15) {
-      const dx = shot.look[0] - shot.pos[0], dz = shot.look[2] - shot.pos[2], d = Math.hypot(dx, dz), off = -0.30 * Math.min(rig.aspect, 2) * 0.62 * d * 0.5;
+      const dx = shot.look[0] - shot.pos[0], dz = shot.look[2] - shot.pos[2], d = Math.hypot(dx, dz), off = (rig.aspect > 1.8 ? -0.35 : -0.30) * Math.min(rig.aspect, 2.1) * 0.62 * d * 0.5;
       for (const at of [shot.look, shot.pos]) { at[0] += -dz / d * off; at[2] += dx / d * off; }
     } else { shot.look[1] -= 0.42; shot.pos[1] -= 0.10; }
   }
 
   let lastNow = performance.now();
-  let acc = 0;
+  let acc = 0, drawn = false;
 
   function loop(now) {
     const frameMs = now - lastNow;
@@ -530,7 +550,7 @@ window.addEventListener('load', () => {
     if (opts.quality === 'auto' && now - lastResizeCheck > 900) {
       lastResizeCheck = now;
       // Drop quickly, climb back slowly, and wait longer after each climb that did not hold
-      if (smoothMs > 19 && resScale > 0.65) { resScale = Math.max(0.65, resScale - 0.1); raiseAfter = now + patience; patience = Math.min(patience * 2, 240000); syncSize(); }
+      if (smoothMs > 19 && resScale > FLOOR_SCALE) { resScale = Math.max(FLOOR_SCALE, resScale - 0.1); raiseAfter = now + patience; patience = Math.min(patience * 2, 240000); syncSize(); }
       else if (smoothMs < 17.2 && resScale < 1.0 && now > raiseAfter) { resScale = Math.min(1.0, resScale + 0.05); raiseAfter = now + 4000; syncSize(); }
     }
 
@@ -662,6 +682,7 @@ window.addEventListener('load', () => {
     }
 
     renderer.draw(state, opts, now * 0.001, dtSec, fade, cutscene, Boolean(replayDriver));
+    if (!drawn) { drawn = true; document.body.classList.add('ready'); }
 
     if (opts.debug) {
       debugHud.textContent =
@@ -676,4 +697,4 @@ window.addEventListener('load', () => {
   requestAnimationFrame(loop);
 
   if (opts.debug) window.leadlight = { teller, get rig() { return rig; }, setMode, startTale, showTitle, chooseView, get state() { return state; }, renderer, opts, loadLevel, sound, get watch() { return watch; }, get waiting() { return waiting; } };
-});
+}

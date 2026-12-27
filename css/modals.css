@@ -203,7 +203,7 @@
   border-radius: 0;
   background: linear-gradient(180deg, rgba(24, 14, 12, 0.96), rgba(9, 9, 15, 0.97));
 }
-.drawer .modal-body { padding: max(14px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); }
+.drawer .modal-body { padding: max(14px, var(--safe-top)) 20px max(20px, var(--safe-bottom)); }
 .drawer .modal-header { margin-bottom: 4px; }
 .drawer[open] { animation: slide 0.26s cubic-bezier(0.2, 0.8, 0.3, 1); }
 @keyframes slide { from { transform: translateX(36px); opacity: 0; } }

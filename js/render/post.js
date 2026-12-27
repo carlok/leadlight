@@ -59,14 +59,15 @@ class PostPipeline {
     this.targets.forEach(t => { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); });
     this.targets = [];
     const hw = w / 2, hh = h / 2;
-    this.scene = this.target(w, h, { samples: 4, depthBuffer: true });
+    this.scene = this.target(w, h, { samples: ON_PHONE ? 2 : 4, depthBuffer: true });
     this.pre = this.target(hw, hh, { type: THREE.UnsignedByteType, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.pre.depthTexture = new THREE.DepthTexture(this.pre.width, this.pre.height, THREE.UnsignedIntType);
     this.pre.depthTexture.minFilter = this.pre.depthTexture.magFilter = THREE.NearestFilter;
-    this.half = [0, 1].map(() => this.target(w * 0.4, h * 0.4));
+    const soft = ON_PHONE ? 0.3 : 0.4;                 // shafts and reflections are blurred anyway
+    this.half = [0, 1].map(() => this.target(w * soft, h * soft));
     this.aoRT = this.target(hw, hh, { type: THREE.UnsignedByteType });
     this.aoTmp = this.target(hw, hh, { type: THREE.UnsignedByteType });
-    this.reflect = this.target(w * 0.4, h * 0.4, { depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    this.reflect = this.target(w * soft, h * soft, { depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.lensRT = this.target(hw, hh);
     this.chain = [];
     for (let i = 0, cw = hw, ch = hh; i < 6 && ch > 8; i++, cw /= 2, ch /= 2) this.chain.push(this.target(cw, ch));
