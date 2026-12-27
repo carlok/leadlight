@@ -1,15 +1,16 @@
 'use strict';
 
 /* A reader for binary glTF, just large enough for the figures of this game:
- * float and integer accessors, embedded pictures, one skin, any number of clips. */
+ * float and integer accessors, embedded pictures, one skin, any number of clips.
+ * Takes the file as base64 text or as an ArrayBuffer. */
 
 const GLB_TYPES = {
   5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array,
 };
 const GLB_SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 
-function readGlb(base64) {
-  const text = atob(base64), bytes = new Uint8Array(text.length);
+function readGlb(file) {
+  const text = typeof file === 'string' ? atob(file) : '', bytes = text ? new Uint8Array(text.length) : new Uint8Array(file);
   for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
   const head = new DataView(bytes.buffer);
   if (head.getUint32(0, true) !== 0x46546c67) throw new Error('Not a GLB file');
@@ -18,12 +19,20 @@ function readGlb(base64) {
   const start = 20 + jsonLength + 8;
 
   /* Accessor i as a tightly packed typed array */
+  const read = (a, Type, n) => {
+    const view = json.bufferViews[a.bufferView], step = n * Type.BYTES_PER_ELEMENT, stride = view.byteStride || step;
+    const from = start + (view.byteOffset || 0) + (a.byteOffset || 0), out = new Uint8Array(a.count * step);
+    for (let k = 0; k < a.count; k++) out.set(bytes.subarray(from + k * stride, from + k * stride + step), k * step);
+    return new Type(out.buffer);
+  };
   const accessor = i => {
-    const a = json.accessors[i], view = json.bufferViews[a.bufferView], Type = GLB_TYPES[a.componentType];
-    const n = GLB_SIZES[a.type], step = Type.BYTES_PER_ELEMENT, stride = view.byteStride || n * step;
-    const from = start + (view.byteOffset || 0) + (a.byteOffset || 0), out = new Uint8Array(a.count * n * step);
-    for (let k = 0; k < a.count; k++) out.set(bytes.subarray(from + k * stride, from + k * stride + n * step), k * n * step);
-    return { array: new Type(out.buffer), size: n, count: a.count, normalized: Boolean(a.normalized) };
+    const a = json.accessors[i], Type = GLB_TYPES[a.componentType], n = GLB_SIZES[a.type], s = a.sparse;
+    const array = a.bufferView === undefined ? new Type(a.count * n) : read(a, Type, n);
+    if (s) {                                      // only the values that differ are stored, with their places
+      const at = read({ ...s.indices, count: s.count }, GLB_TYPES[s.indices.componentType], 1), values = read({ ...s.values, count: s.count }, Type, n);
+      at.forEach((place, k) => { for (let c = 0; c < n; c++) array[place * n + c] = values[k * n + c]; });
+    }
+    return { array, size: n, count: a.count, normalized: Boolean(a.normalized) };
   };
 
   /* A picture, given to WebGL as soon as the browser has decoded it */
@@ -46,7 +55,7 @@ function readGlb(base64) {
   /* Numbers packed into whole ones to save space get their size back. Directions stay packed. */
   const numbers = i => {
     const a = accessor(i), packed = json.accessors[i].extras;
-    if (packed) return Float32Array.from(a.array, (v, k) => packed.low[k % a.size] + v / 65535 * packed.span[k % a.size]);
+    if (packed && packed.low) return Float32Array.from(a.array, (v, k) => packed.low[k % a.size] + v / 65535 * packed.span[k % a.size]);
     return a.normalized && a.array instanceof Int16Array ? Float32Array.from(a.array, v => v / 32767) : a.array;
   };
   const attribute = i => new THREE.BufferAttribute(numbers(i), GLB_SIZES[json.accessors[i].type], Boolean(json.accessors[i].normalized));

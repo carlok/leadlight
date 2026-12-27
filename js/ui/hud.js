@@ -22,6 +22,9 @@ class Hud {
     this.name = document.getElementById('level-name');
     this.errand = document.getElementById('errand');
     this.note = document.getElementById('note');
+    this.bar = document.getElementById('touch-bar');     // there only when a phone is held upright
+    this.card = document.getElementById('level-card');
+    this.buttons = document.getElementById('top-bar');
     this.noteKey = null;
     this.errandKey = null;
     this.flash = null;
@@ -35,6 +38,8 @@ class Hud {
     });
   }
 
+  /* Why she broke: the light she stood in, or none */
+  broke(light) { const n = COLOUR_NAMES[light]; this.say(n ? `${n[0].toUpperCase()}${n.slice(1)} light broke her` : 'Shadow broke her', 2.8); }
   say(text, seconds = 2.2) { this.flash = { text, until: performance.now() + seconds * 1000 }; }
 
   setNote(key, html, tone = '') {
@@ -53,6 +58,22 @@ class Hud {
     this.errand.innerHTML = colour === goal
       ? `<span>${swatch(goal)} She is ${COLOUR_NAMES[goal]}, as home needs</span>`
       : `<span>${swatch(colour)} She is ${COLOUR_NAMES[colour]}</span><span class="to" aria-hidden="true">→</span><span>${swatch(goal)} Home needs ${COLOUR_NAMES[goal]}</span>`;
+  }
+
+  /* at: where home is in the picture, from -1 to 1 each way; side: -1 or 1 when it lies beyond that edge */
+  markHome(at, goal) {
+    const m = this.mark || (this.mark = document.getElementById('home-mark'));
+    m.classList.toggle('on', Boolean(at));
+    if (!at) return;
+    if (this.markOf !== goal) { this.markOf = goal; m.firstChild.innerHTML = swatch(goal); }
+    const stage = m.parentElement.getBoundingClientRect(), x = (at.x * 0.5 + 0.5) * stage.width, y = (0.5 - at.y * 0.5) * stage.height;
+    // Where the card or the buttons are in the way it hangs below the place and points up
+    const under = !at.side && [this.card, this.buttons].some(el => {
+      const r = el.getBoundingClientRect();
+      return y - 56 < r.bottom - stage.top && x + 20 > r.left - stage.left && x - 20 < r.right - stage.left;
+    });
+    m.dataset.side = at.side < 0 ? 'left' : at.side > 0 ? 'right' : under ? 'under' : '';
+    m.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }
 
   keycap(key) { return this.touch ? '' : `<kbd>${key}</kbd>`; }
@@ -77,10 +98,10 @@ class Hud {
     if (waiting || teaching) {
       const keys = '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>';
       const walk = this.touch
-        ? (personal ? 'Drag low on the left to walk, on the picture to look.' : 'Drag anywhere to walk.')
+        ? (!personal ? 'Drag anywhere to walk.' : this.bar.offsetHeight > 0 ? 'Drag below the picture to walk, on it to look.' : 'Left thumb walks, right thumb looks.')
         : (personal ? `${keys} to walk, mouse or <kbd>←</kbd><kbd>→</kbd> to look.` : `${keys} or arrow keys to walk.`);
       const story = waiting && state.level.tale ? `<em>${state.level.tale}</em>` : '';
-      return this.setNote(`${waiting ? 'teach' : 'taught'}${personal}`, `${story}<strong>${state.level.teach}</strong><span>${walk}${waiting ? ' The sun waits for your first step.' : ''}</span>`);
+      return this.setNote(`${waiting ? 'teach' : 'taught'}${state.level.id}${personal}`, `${story}<strong>${state.level.teach}</strong><span>${walk}${personal && state.level.id === '01-lauds' ? ' The small window shows the way home.' : ''}${waiting ? ' The sun waits for your first step.' : ''}</span>`);
     }
     this.setNote(null);
   }

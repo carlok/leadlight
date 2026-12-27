@@ -36,7 +36,8 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * (pose * vec4(position, 1.0));
 }`;
 
-/* PAINT sets c, the colour as a glass painter would lay it on; for cloth only its strength counts */
+/* PAINT sets c, the colour as a glass painter would lay it on; for cloth only its strength counts.
+ * It may also set pane, the kind of glass, where one material holds several. */
 const HER_RAW_FS = PAINT => `
 varying vec3 vN;
 varying vec3 vL;
@@ -48,11 +49,12 @@ ${NOISE_GLSL}
 ${PAINT.helpers || ''}
 void main() {
   vec3 c = uTone, N = normalize(vN);
+  float pane = uPane;
   if (N.z < 0.0) N = -N;
   ${PAINT.main || ''}
   float fold = smoothstep(0.05, 0.95, dot(N, normalize(vec3(-0.45, 0.40, 0.80))));
-  c *= mix(uPane < 1.5 ? 0.80 : 0.42, 1.0, fold);
-  gl_FragColor = vec4(clamp(c, 0.0, 1.0), uPane / 15.0);
+  c *= mix(pane < 1.5 ? 0.80 : 0.42, 1.0, fold);
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), pane / 15.0);
 }`;
 
 const HER_BAKE_FS = `

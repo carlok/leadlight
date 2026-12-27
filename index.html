@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Leadlight, the tale of the queen in the window</title>
+  <meta name="description" content="A free puzzle game in the browser. A queen of stained glass has stepped out of her window. Walk her home inside her own colour before the sun sets." />
+  <meta name="theme-color" content="#0b0a12" />
+  <link rel="canonical" href="https://carlok.github.io/leadlight/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Leadlight" />
+  <meta property="og:description" content="A queen of stained glass has stepped out of her window. Walk her home before the sun sets." />
+  <meta property="og:url" content="https://carlok.github.io/leadlight/" />
+  <meta property="og:image" content="https://carlok.github.io/leadlight/img/share.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="img/icon-180.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preload" as="image" href="img/poster-tall.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high" />
+  <link rel="preload" as="image" href="img/poster.webp" media="not all and (max-aspect-ratio: 1/1)" fetchpriority="high" />
+  <link rel="stylesheet" href="css/fonts.css" />
+  <link rel="stylesheet" href="css/site.css" />
+</head>
+<body>
+  <!-- Shared pieces of the little windows below -->
+  <svg class="defs" width="0" height="0" aria-hidden="true">
+    <defs>
+      <clipPath id="arch"><path d="M0 96V38C0 20 14 8 30 0c16 8 30 20 30 38v58z"/></clipPath>
+      <pattern id="lattice" width="12" height="16" patternUnits="userSpaceOnUse"><path d="M0 0l12 16M12 0L0 16" fill="none" stroke="#0b0a12" stroke-width="1.1"/></pattern>
+      <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.34"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#0b0a12" stop-opacity="0.42"/></linearGradient>
+      <path id="stone" d="M0 96V38C0 20 14 8 30 0c16 8 30 20 30 38v58z" fill="none" stroke="#b4946a" stroke-width="4"/>
+    </defs>
+  </svg>
+
+  <a class="jump" href="#how">Skip to how it plays</a>
+
+  <header class="hero">
+    <picture>
+      <source media="(max-aspect-ratio: 1/1)" srcset="img/poster-tall.webp" width="900" height="900" />
+      <img src="img/poster.webp" width="1600" height="900" alt="A queen in a red gown stands on a stone ledge. Behind her, her own outline is missing from the stained glass." fetchpriority="high" />
+    </picture>
+    <div class="hero-words">
+      <h1>Leadlight</h1>
+      <p class="subtitle">The tale of the queen in the window</p>
+      <p>She is made of coloured glass, and only light of her own colour can hold her up. Walk her home before the sun sets.</p>
+      <a class="play" href="play.html">Play</a>
+      <p class="small">Free, in the browser. Nothing to install.</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="tale" aria-labelledby="h-tale">
+      <h2 id="h-tale">The tale</h2>
+      <div class="vellum">
+        <p>A glazier once made a great window for this hall. Beside it he left one narrow light empty, and told nobody why.</p>
+        <p>For that one he cut a queen. All day she watched the colours cross the floor. She was made of light, and had never once stood in it. One morning the sun leaned in close, and the lead let go.</p>
+      </div>
+    </section>
+
+    <section id="how" aria-labelledby="h-how">
+      <h2 id="h-how">How it plays</h2>
+      <ol class="how">
+        <li>
+          <img src="img/hall-behind-640.webp" srcset="img/hall-behind-640.webp 640w, img/hall-behind.webp 1200w" sizes="(max-width: 760px) 92vw, 540px" width="640" height="360" loading="lazy" alt="The queen, green now, walks along a strip of green light under a tall green window." />
+          <div><h3>The light is the floor</h3><p>What the sun throws through the glass is exactly where she can stand. In any other colour, or in shadow, she cracks.</p></div>
+        </li>
+        <li>
+          <img src="img/hall-five-640.webp" srcset="img/hall-five-640.webp 640w, img/hall-five.webp 1200w" sizes="(max-width: 760px) 92vw, 540px" width="640" height="360" loading="lazy" alt="Three windows, violet, cyan and red, each with its own patch of light on the floor." />
+          <div><h3>Kilns change her colour</h3><p>Some halls have two or three windows. Step up to a kiln, turn from ruby to sapphire, and the next patch of light will carry you.</p></div>
+        </li>
+        <li>
+          <img src="img/hall-night-640.webp" srcset="img/hall-night-640.webp 640w, img/hall-night.webp 1200w" sizes="(max-width: 760px) 92vw, 540px" width="640" height="360" loading="lazy" alt="After sunset the great window is dark. The queen waits in a circle of candlelight." />
+          <div><h3>The sun does not wait</h3><p>The day starts with her first step and is over in half a minute. The light slides across the floor all the while. White circles under the candles are always safe.</p></div>
+        </li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="h-hours">
+      <h2 id="h-hours">Eight hours to walk</h2>
+      <p class="lead">Every window below is a hall, in the colours you will find there. Open any of them.</p>
+      <ul class="hours">
+        <li><a href="play.html?level=01-lauds"><svg viewBox="-4 -4 68 104" aria-hidden="true"><g clip-path="url(#arch)"><path fill="#e3182f" d="M0 0h60v96h-60z"/><path fill="url(#lattice)" d="M0 0h60v96H0z"/><path fill="url(#glow)" d="M0 0h60v96H0z"/></g><use href="#stone"/></svg><b>Lauds</b><span class="what">Follow the red light home</span><span class="number">I</span></a></li>
+        <li><a href="play.html?level=02-terce"><svg viewBox="-4 -4 68 104" aria-hidden="true"><g clip-path="url(#arch)"><path fill="#e3182f" d="M0 0h30v96h-30z"/><path fill="#2f6bff" d="M30 0h30v96h-30z"/><path class="bar" d="M30 0v96"/><path fill="url(#lattice)" d="M0 0h60v96H0z"/><path fill="url(#glow)" d="M0 0h60v96H0z"/></g><use href="#stone"/></svg><b>Terce</b><span class="what">Two windows, and a kiln between them</span><span class="number">II</span></a></li>
+        <li><a href="play.html?level=03-sext"><svg viewBox="-4 -4 68 104" aria-hidden="true"><g clip-path="url(#arch)"><path fill="#f5b417" d="M0 0h60v46h-60z"/><path fill="#19c3dd" d="M0 46h60v50h-60z"/><path class="bar" d="M0 46h60"/><path fill="url(#lattice)" d="M0 0h60v96H0z"/><path fill="url(#glow)" d="M0 0h60v96H0z"/></g><use href="#stone"/></svg><b>Sext</b><span class="what">Gold through cyan makes green</span><span class="number">III</span></a></li>
+        <li><a href="play.html?level=04-vespers"><svg viewBox="-4 -4 68 104" aria-hidden="true"><g clip-path="url(#arch)"><path fill="#f5b417" d="M0 0h30v46h-30z"/><path fill="#b332d6" d="M30 0h30v46h-30z"/><path class="bar" d="M30 0v46"/><path fill="#19c3dd" d="M0 46h30v50h-30z"/><path fill="#19c3dd" d="M30 46h30v50h-30z"/><path class="bar" d="M30 46v50"/><path class="bar" d="M0 46h60"/><path fill="url(#lattice)" d="M0 0h60v96H0z"/><path fill="url(#glow)" d="M0 0h60v96H0z"/></g><use href="#stone"/></svg><b>Vespers</b><span class="what">Green in the morning, blue by evening</span><span class="number">IV</span></a></li>
+        <li><a href="play.html?level=05-compline"><svg viewBox="-4 -4 68 104" aria-hidden="true"><g clip-path="url(#arch)"><path fill="#e3182f" d="M0 0h20v96h-20z"/><path fill="#19c3dd" d="M20 0h20v96h-20z"/><path fill="#b332d6" d="M40 0h20v96h-20z"/><path class="bar" d="M20 0v96"/><path class="bar" d="M40 0v96"/><path fill="url(#lattice)" d="M0 0h60v96H0z"/><path fill="url(#glow)" d="M0 0h60v96H0z"/></g><use href="#stone"/></svg><b>Compline</b><span class="what">Three windows, two kilns, one day</span><span class="number">V</span></a></li>
+        <li><a href="play.html?level=06-matins"><svg viewBox="-4 -4 68 104" aria-hidden="true"><g clip-path="url(#arch)"><path fill="#f5b417" d="M0 0h60v46h-60z"/><path fill="#b332d6" d="M0 46h60v50h-60z"/><path class="bar" d="M0 46h60"/><path fill="url(#lattice)" d="M0 0h60v96H0z"/><path fill="url(#glow)" d="M0 0h60v96H0z"/></g><use href="#stone"/></svg><b>Matins</b><span class="what">One great window, half of it veiled</span><span class="number">VI</span></a></li>
+        <li><a href="play.html?level=07-vigils"><svg viewBox="-4 -4 68 104" aria-hidden="true"><g clip-path="url(#arch)"><path fill="#f5b417" d="M0 0h30v46h-30z"/><path fill="#19c3dd" d="M30 0h30v46h-30z"/><path class="bar" d="M30 0v46"/><path fill="#b332d6" d="M0 46h30v50h-30z"/><path fill="#f5b417" d="M30 46h30v50h-30z"/><path class="bar" d="M30 46v50"/><path class="bar" d="M0 46h60"/><path fill="url(#lattice)" d="M0 0h60v96H0z"/><path fill="url(#glow)" d="M0 0h60v96H0z"/></g><use href="#stone"/></svg><b>Vigils</b><span class="what">The last walk before dusk</span><span class="number">VII</span></a></li>
+        <li><a href="play.html?level=08-nocturne"><svg viewBox="-4 -4 68 104" aria-hidden="true"><g clip-path="url(#arch)"><path fill="#19c3dd" d="M0 0h30v46h-30z"/><path fill="#f4efe0" d="M30 0h30v46h-30z"/><path class="bar" d="M30 0v46"/><path fill="#b332d6" d="M0 46h30v50h-30z"/><path fill="#19c3dd" d="M30 46h30v50h-30z"/><path class="bar" d="M30 46v50"/><path class="bar" d="M0 46h60"/><path fill="url(#lattice)" d="M0 0h60v96H0z"/><path fill="url(#glow)" d="M0 0h60v96H0z"/></g><use href="#stone"/></svg><b>Nocturne</b><span class="what">After hours, by moonlight</span><span class="number">Extra</span></a></li>
+      </ul>
+    </section>
+
+    <section class="facts" aria-labelledby="h-facts">
+      <h2 id="h-facts">Before you play</h2>
+      <dl>
+        <div><dt>Computer</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrows to walk, <kbd>Space</kbd> at a kiln, <kbd>C</kbd> to change the view. You can watch from above, follow behind her or look through her eyes.</dd></div>
+        <div><dt>Phone</dt><dd>You follow close behind her: left thumb to walk, right thumb to look, tap a kiln to use it. The picture turns to landscape by itself, and Settings can keep it upright.</dd></div>
+        <div><dt>Seeing colours</dt><dd>Each colour also has a pattern: chevrons for red, dots for green, waves for blue. You can make them stronger in Settings.</dd></div>
+        <div><dt>Motion</dt><dd>The game follows your system’s reduced motion setting, and has its own switch.</dd></div>
+        <div><dt>Privacy</dt><dd>No accounts and no tracking. Your progress stays in this browser.</dd></div>
+      </dl>
+      <a class="play" href="play.html">Play</a>
+    </section>
+  </main>
+
+  <footer>
+    <h2>Made by</h2>
+    <ul class="people">
+      <li><a href="https://github.com/vitthorio"><b>Vittorio Perassi</b><span>github.com/vitthorio</span></a></li>
+      <li><a href="https://github.com/carlok"><b>Carlo Perassi</b><span>github.com/carlok</span></a></li>
+    </ul>
+    <p class="small">Drawn with Three.js. Set in Grenze Gotisch by Omnibus-Type and Almendra by Ana Sanfelippo.</p>
+  </footer>
+</body>
+</html>

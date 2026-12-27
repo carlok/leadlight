@@ -7,7 +7,7 @@
  * quarter: tilt the phone to the left and it is the right way up. Settings has "Upright" for
  * anyone who needs the phone to stay as it is. */
 (() => {
-  const KEY = 'leadlight.phone', frame = document.getElementById('game'), edges = document.getElementById('edges');
+  const KEY = 'leadlight.phone', frame = document.getElementById('game'), turn = document.getElementById('turn'), edges = document.getElementById('edges');
   let way = 'sideways';
   try { if (localStorage.getItem(KEY) === 'upright') way = 'upright'; } catch { /* not kept, then */ }
 
@@ -15,9 +15,9 @@
 
   function fit() {
     const w = window.innerWidth, h = window.innerHeight, turned = way === 'sideways' && h > w;
-    frame.style.width = `${turned ? h : w}px`;
-    frame.style.height = `${turned ? w : h}px`;
-    frame.style.transform = turned ? `translateX(${w}px) rotate(90deg)` : 'none';
+    turn.style.width = `${turned ? h : w}px`;
+    turn.style.height = `${turned ? w : h}px`;
+    turn.style.transform = turned ? `translateX(${w}px) rotate(90deg)` : 'none';
     const s = getComputedStyle(edges), [top, right, bottom, left] = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft];
     tell({ way, full: Boolean(document.fullscreenElement), edges: turned ? [right, bottom, left, top] : [top, right, bottom, left] });
   }
@@ -33,7 +33,7 @@
   window.addEventListener('message', e => {
     if (e.source !== frame.contentWindow || !e.data || !e.data.leadlight) return;
     const said = e.data.leadlight;
-    if (said.ready) fit();
+    if (said.ready) { frame.classList.add('here'); fit(); }
     if (said.fill !== undefined) fill(Boolean(said.fill));
     if (said.way) {
       way = said.way === 'upright' ? 'upright' : 'sideways';
@@ -44,7 +44,7 @@
   });
   for (const what of ['resize', 'orientationchange']) window.addEventListener(what, fit);
   document.addEventListener('fullscreenchange', fit);
-  frame.addEventListener('load', () => frame.contentWindow.focus());
+  frame.addEventListener('load', () => { frame.classList.add('here'); frame.contentWindow.focus(); });
 
   fit();
   frame.src = `play.html${location.search}`;

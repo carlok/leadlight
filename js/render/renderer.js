@@ -251,7 +251,7 @@ class CathedralRenderer {
     u.uLightCount.value = n;
   }
 
-  /* Only the figure casts a shadow. The half-built walls under the screens do not,
+  /* Only the figure casts a shadow. The slender columns under the screens do not,
    * because lightAt() lets light through there and the floor must agree with it. */
   drawShadow(state) {
     const u = this.shared, s = u.uSun.value;

@@ -105,7 +105,8 @@ class CameraRig {
       const w = herWindow(state.level), rx = w.x - 8, y = w.feet + 0.78, k = calm ? 0.55 : smoothstepJS(1.2, 17, cutscene.time);
       const drift = calm ? 0 : Math.sin(cutscene.time * 0.12) * 0.25 * k;
       pos.set(rx + 0.55 + 5.75 * k + drift, y + 0.10 + 0.35 * k, 2.9 + 6.4 * k);
-      look.set(rx + 3.4 * k, y + 0.06 - 0.30 * k, 0);
+      const aside = this.aspect > 1.95 ? 0.85 * (1 - k) : 0;           // a very wide picture has its words on the right
+      look.set(rx + 3.4 * k + aside, y + 0.06 - 0.30 * k, 0);
       fov = this.fit(38 + 12 * k);
     } else if (this.view.personal) {
       key = this.view.id;

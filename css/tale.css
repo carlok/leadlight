@@ -6,7 +6,7 @@
   display: none;
   align-items: flex-end;
   justify-content: center;
-  padding: 24px 24px max(26px, var(--safe-bottom));
+  padding: 24px max(24px, var(--safe-right)) max(26px, var(--safe-bottom)) max(24px, var(--safe-left));
   pointer-events: none;
 }
 #tale-ui.active { display: flex; }

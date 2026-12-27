@@ -28,8 +28,10 @@ function bootLeadlight() {
   const debugHud = document.getElementById('debug-hud');
 
   const saved = Progress.load().settings;
+  // Until something else is chosen: a small screen is better close to her, and a shorter day suits a phone
+  const FIRST = ON_PHONE ? { view: 'behind', dayDuration: 21 } : { view: 'nave', dayDuration: 28 };
   const opts = {
-    dayDuration: [36, 28, 21].includes(saved.dayDuration) ? saved.dayDuration : 28,
+    dayDuration: [36, 28, 21].includes(saved.dayDuration) ? saved.dayDuration : FIRST.dayDuration,
     boldMotifs: Boolean(saved.boldMotifs),
     reducedMotion: saved.reducedMotion !== undefined
       ? saved.reducedMotion : Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
@@ -48,6 +50,7 @@ function bootLeadlight() {
   const btnCam = document.getElementById('btn-cam');
   const secretBrickBtn = document.getElementById('secret-brick');
   const btnMenu = document.getElementById('btn-menu');
+  const btnSound = document.getElementById('btn-sound');
   const taleTime = document.getElementById('tale-time');
   const cutsceneUI = document.getElementById('cutscene-ui');
   const cutsceneCaption = document.getElementById('cutscene-caption');
@@ -83,6 +86,7 @@ function bootLeadlight() {
   let result = null;       // how the last walk went, shown while she comes home
   let cutscene = null; // null | { type: 'tale' | 'fail' | 'ending', time: number, broke?: boolean }
   let titleTime = 0;
+  let bench = null;                       // set by js/bench: places her and the camera instead of the title
   let fade = 1.0;
 
   function fireEasterEggJump() {
@@ -102,18 +106,18 @@ function bootLeadlight() {
 
   const rig = renderer.rig;
   const viewName = document.getElementById('view-name');
-  function chooseView(id, quiet) {
+  function chooseView(id, quiet, keep = true) {
     const v = rig.setView(id);
     if (v.personal) rig.gaze.yaw = state.moving || !waiting ? state.yaw : (rig.face(state), rig.gaze.yaw);
     document.body.dataset.view = v.id;
     viewName.textContent = v.name;
     document.querySelectorAll('#view-choice input').forEach(r => { r.checked = r.value === v.id; });
     if (v.id !== 'eyes') input.freeMouse();
-    Progress.set('view', v.id);
+    if (keep) Progress.set('chosenView', v.id);
     if (!quiet) hud.say(v.id === 'eyes' && !hud.touch ? 'Through her eyes. Click the picture to look with the mouse.' : v.name, 2.4);
   }
   const nextView = () => chooseView(VIEWS[(VIEWS.indexOf(rig.view) + 1) % VIEWS.length].id);
-  let outside = 'nave';                    // the view to come back to from her eyes
+  let outside = FIRST.view;                  // the view to come back to from her eyes
   function toggleEyes() {
     if (rig.view.id === 'eyes') chooseView(outside); else { outside = rig.view.id; chooseView('eyes'); }
   }
@@ -129,9 +133,11 @@ function bootLeadlight() {
     titleOverlay.inert = mode !== 'title';
     appEl.inert = mode !== 'play';
     cutsceneUI.classList.toggle('active', mode === 'cutscene');
+    cutsceneUI.classList.toggle('ending', Boolean(cutscene) && cutscene.type === 'ending');
     taleUI.classList.toggle('active', mode === 'tale');
     taleUI.inert = mode !== 'tale';
     btnMenu.hidden = mode !== 'play' && mode !== 'title';
+    btnSound.hidden = mode !== 'tale' && mode !== 'title';          // during play it is in the menu
     if (mode === 'play' || mode === 'cutscene') { rig.shot = null; renderer.statue.gaze = null; }
     if (mode !== 'play') input.release();
   }
@@ -390,9 +396,28 @@ function bootLeadlight() {
     btnMute.setAttribute('aria-pressed', String(val));
     document.getElementById('mute-label').textContent = val ? 'Sound is off' : 'Sound is on';
     Progress.set('muted', val);
-    if (!val && !inAttract) sound.init();
+    if (!val) sound.init();
+    showSound();
   }
   btnMute.onclick = () => toggleMute(!opts.muted);
+
+  /* Music from the title on. A browser may hold sound back until the page is touched; then the
+   * first touch or key, wherever it lands, lets the music in, and until then the button says so. */
+  let heldBack = false;
+  function showSound() {
+    const label = opts.muted ? 'Sound off' : sound.playing || !sound.ctx ? 'Sound on' : 'Play the music';
+    btnSound.setAttribute('aria-pressed', String(!opts.muted && label !== 'Play the music'));
+    btnSound.setAttribute('aria-label', label);
+    btnSound.classList.toggle('held', label === 'Play the music');
+    btnSound.querySelector('span').textContent = label;
+  }
+  sound.onChange = showSound;
+  for (const touch of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(touch, () => {
+    const waits = !opts.muted && !sound.playing;
+    if (touch === 'pointerdown' || touch === 'keydown') heldBack = waits;
+    if (waits) sound.init();
+  }, true);
+  btnSound.onclick = () => { if (heldBack) heldBack = false; else toggleMute(!opts.muted); };
 
   const btnFull = document.getElementById('btn-full');
   btnFull.hidden = !document.fullscreenEnabled;
@@ -500,7 +525,7 @@ function bootLeadlight() {
   function hurryHome() { if (state.won && state.winTime > 1.2) state.winTime = Math.max(state.winTime, 3.35); }
 
   const FLOOR_SCALE = ON_PHONE ? 0.5 : 0.65;          // how far the picture may shrink to keep up
-  let resScale = opts.quality === 'low' ? FLOOR_SCALE : ON_PHONE && opts.quality === 'auto' ? 0.8 : 1.0, raiseAfter = 0, patience = 20000, smoothMs = 16.6, lastResizeCheck = 0;
+  let resScale = opts.quality === 'low' ? FLOOR_SCALE : ON_PHONE && opts.quality === 'auto' ? 0.8 : 1.0, raiseAfter = 0, patience = 20000, smoothMs = 16.6, lastResizeCheck = 0, trial = null, heldUntil = 0;
   function syncSize() {
     const rect = canvas.getBoundingClientRect();
     // Past 2560 pixels across the extra detail is invisible and only costs frames
@@ -513,13 +538,15 @@ function bootLeadlight() {
   // The stage changes shape with the window, the view and the scene
   if (window.ResizeObserver) new ResizeObserver(() => syncSize()).observe(canvas); else window.addEventListener('resize', syncSize);
 
-  // Esc on the title opens the menu too
+  // Esc on the title opens the menu too, and M works before the game has the keys
+  window.addEventListener('keydown', e => { if (e.code === 'KeyM' && !btnSound.hidden && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) toggleMute(!opts.muted); });
   window.addEventListener('keydown', e => { if (e.code === 'Escape' && !e.defaultPrevented && inAttract && !dialogOpen()) { e.preventDefault(); openMenu(); } });
 
   const reqLvl = params.get('level');
   const reqT = params.get('t') !== null ? Number(params.get('t')) : undefined;
   renderTitle();
-  chooseView(params.get('view') || saved.view || 'nave', true);
+  // 'view' is what older versions noted at every start, chosen or not
+  chooseView(params.get('view') || saved.chosenView || (!ON_PHONE && saved.view) || FIRST.view, true, false);
   if (reqLvl) {
     titleOverlay.style.transition = 'none';            // straight to the hour, no title fading out over it
     setMode('play');
@@ -538,6 +565,19 @@ function bootLeadlight() {
     } else { shot.look[1] -= 0.42; shot.pos[1] -= 0.10; }
   }
 
+  /* Close to her the way home is often out of the picture: hang a small window over it, or at the edge nearest to it */
+  const homeAt = new THREE.Vector3();
+  function pointHome() {
+    const goal = state.level.goal, away = Math.hypot(goal.x - state.x, goal.y - state.y);
+    if (inAttract || cutscene || !rig.personal || state.won || state.sunsetFailed || state.shatterTime > 0 || away < 1.5) return hud.markHome(null);
+    const cam = renderer.camera, half = Math.tan(cam.fov * Math.PI / 360);
+    homeAt.set(goal.x - 8, 0.35, goal.y).applyMatrix4(cam.matrixWorldInverse);
+    const ahead = -homeAt.z, x = homeAt.x / (Math.max(ahead, 0.01) * half * cam.aspect), edge = 0.91;
+    if (ahead > 0.3 && Math.abs(x) < edge) hud.markHome({ x, y: clamp(homeAt.y / (ahead * half), -0.5, 0.55), side: 0 }, goal.mask);
+    else hud.markHome({ x: homeAt.x < 0 ? -edge : edge, y: 0.12, side: homeAt.x < 0 ? -1 : 1 }, goal.mask);
+  }
+  const buzz = ms => { if (ON_PHONE && !opts.reducedMotion && navigator.vibrate) navigator.vibrate(ms); };
+
   let lastNow = performance.now();
   let acc = 0, drawn = false;
 
@@ -550,8 +590,19 @@ function bootLeadlight() {
     if (opts.quality === 'auto' && now - lastResizeCheck > 900) {
       lastResizeCheck = now;
       // Drop quickly, climb back slowly, and wait longer after each climb that did not hold
-      if (smoothMs > 19 && resScale > FLOOR_SCALE) { resScale = Math.max(FLOOR_SCALE, resScale - 0.1); raiseAfter = now + patience; patience = Math.min(patience * 2, 240000); syncSize(); }
-      else if (smoothMs < 17.2 && resScale < 1.0 && now > raiseAfter) { resScale = Math.min(1.0, resScale + 0.05); raiseAfter = now + 4000; syncSize(); }
+      if (smoothMs > 19 && now > heldUntil && (resScale > FLOOR_SCALE || trial)) {
+        trial = trial || { scale: resScale, ms: smoothMs };
+        const small = resScale <= FLOOR_SCALE || trial.scale - resScale > 0.19;
+        if (small && smoothMs > trial.ms * 0.93) {
+          // Smaller was not faster: something else sets the pace, a phone saving its battery perhaps. Then stay sharp.
+          resScale = trial.scale; trial = null; heldUntil = now + 60000; syncSize();
+        } else if (resScale > FLOOR_SCALE) {
+          resScale = Math.max(FLOOR_SCALE, resScale - 0.1); raiseAfter = now + patience; patience = Math.min(patience * 2, 240000); syncSize();
+        }
+      } else if (smoothMs < 17.2) {
+        trial = null;
+        if (resScale < 1.0 && now > raiseAfter) { resScale = Math.min(1.0, resScale + 0.05); raiseAfter = now + 4000; syncSize(); }
+      }
     }
 
     acc += Math.min(frameMs / 1000, 0.1);
@@ -612,7 +663,8 @@ function bootLeadlight() {
             renderer.spawnBurst3D(state.x - 8.0, 0.35, state.y, 7, 22, 1.6);
           }
           if (state.justShattered) {
-            sound.playCrack(true);
+            sound.playCrack(true); buzz(90);
+            hud.broke(lightAt(state.level, state.shatterOrigin.x, state.shatterOrigin.y, state.t));
             renderer.spawnBurst3D(state.shatterOrigin.x - 8.0, 0.45, state.shatterOrigin.y, state.color, 36, 2.3);
           }
           if (state.justWon) {
@@ -621,7 +673,7 @@ function bootLeadlight() {
               const rank = Progress.finish(id, share);
               result = { rank, spare: share * opts.dayDuration, best: Progress.best(id, opts.dayDuration) };
             }
-            sound.playWin();
+            sound.playWin(); buzz(40);
             renderer.spawnBurst3D(state.winOrigin.x - 8.0, 0.5, state.winOrigin.y, state.color, 46, 2.7);
           }
           if (state.justSunset) {
@@ -629,7 +681,7 @@ function bootLeadlight() {
           }
           if (state.dangerTime > 0.05 && !state.wasDanger) {
             state.wasDanger = true;
-            sound.playCrack(false);
+            sound.playCrack(false); buzz(25);
           }
         }
 
@@ -667,7 +719,8 @@ function bootLeadlight() {
     }
 
     // Scenes place her, the sun and the camera themselves
-    if (cutscene && cutscene.type === 'tale') {
+    if (bench) rig.shot = bench(state, dtSec);
+    else if (cutscene && cutscene.type === 'tale') {
       rig.shot = stageScene(TALE[teller.page], teller.progress, state, renderer.statue, rig.aspect, true);
       taleTime.style.transform = `scaleX(${opts.reducedMotion ? 0 : clamp(teller.time / teller.seconds, 0, 1)})`;
     } else if (inAttract) {
@@ -682,7 +735,8 @@ function bootLeadlight() {
     }
 
     renderer.draw(state, opts, now * 0.001, dtSec, fade, cutscene, Boolean(replayDriver));
-    if (!drawn) { drawn = true; document.body.classList.add('ready'); }
+    pointHome();
+    if (!drawn) { drawn = true; document.body.classList.add('ready'); sound.init(); setTimeout(showSound, 500); }
 
     if (opts.debug) {
       debugHud.textContent =
@@ -696,5 +750,11 @@ function bootLeadlight() {
 
   requestAnimationFrame(loop);
 
-  if (opts.debug) window.leadlight = { teller, get rig() { return rig; }, setMode, startTale, showTitle, chooseView, get state() { return state; }, renderer, opts, loadLevel, sound, get watch() { return watch; }, get waiting() { return waiting; } };
+  if (opts.debug || params.has('new-lady')) window.leadlight = { teller, set bench(step) { bench = step; }, get rig() { return rig; }, setMode, startTale, showTitle, chooseView, get state() { return state; }, renderer, opts, loadLevel, sound, get watch() { return watch; }, get waiting() { return waiting; } };
+
+  // play.html?new-lady: a bench for trying a figure from outside the game (js/bench)
+  if (params.has('new-lady')) {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'js/bench/bench.css'; document.head.append(css);
+    for (const f of ['guest.glsl.js', 'guest.js', 'bench.js']) { const s = document.createElement('script'); s.src = `js/bench/${f}`; s.async = false; document.head.append(s); }
+  }
 }

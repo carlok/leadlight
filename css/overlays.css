@@ -3,7 +3,7 @@
   inset: 0;
   display: flex;
   align-items: center;
-  padding: 24px clamp(20px, 6vw, 110px);
+  padding: 24px max(clamp(20px, 6vw, 110px), var(--safe-right)) 24px max(clamp(20px, 6vw, 110px), calc(var(--safe-left) + 10px));
   overflow-y: auto;
   background: linear-gradient(90deg, rgba(5, 5, 9, 0.80) 0%, rgba(5, 5, 9, 0.52) 34%, transparent 62%);
   z-index: 25;
@@ -223,3 +223,11 @@
 /* While the hall is still being built */
 .enter-btn:disabled { color: #2a1a0a; background: #a5916b; cursor: progress; box-shadow: none; transform: none; }
 .secondary-btn:disabled { visibility: hidden; }
+
+/* A phone held sideways: her window on the left, the closing words beside it */
+@media (max-height: 480px) and (min-width: 560px) {
+  #cutscene-ui { padding: 16px max(16px, var(--safe-right)) max(16px, var(--safe-bottom)) max(16px, var(--safe-left)); }
+  #cutscene-ui.ending { left: 46%; justify-content: center; }
+  #cutscene-ui.ending #ending-actions { flex-direction: column; align-items: stretch; gap: 8px; min-width: 230px; margin-top: 10px; }
+  #cutscene-ui.ending #ending-credits { padding: 4px 12px; border-radius: 8px; background: rgba(7, 8, 15, 0.74); text-align: center; }
+}

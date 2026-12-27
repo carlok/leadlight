@@ -9,9 +9,12 @@ const QUEEN_EYES = 1.570, QUEEN_SCALE = EYE_HEIGHT / QUEEN_EYES;
 const WALK_STEP = Math.PI * 2;               // walkPhase runs through this much in two steps
 
 class QueenStatue3D extends CrystalStatue3D {
+  get file() { return QUEEN_GLB; }
+  get scale() { return QUEEN_SCALE; }
+
   makeMaterials(shared) {
     super.makeMaterials(shared);             // the shards are the same glass
-    const glb = this.glb = readGlb(QUEEN_GLB), plain = solidTexture(255);
+    const glb = this.glb = readGlb(this.file), plain = solidTexture(255);
     const kinds = { skin: 'SKIN', hair: 'HAIR', linen: 'LINEN', velvet: 'VELVET', damask: 'DAMASK', trim: 'TRIM', props: 'PROPS' };
     this.parts = glb.json.materials.map(d => {
       const p = d.pbrMetallicRoughness, orm = p.metallicRoughnessTexture, relief = d.normalTexture;
@@ -33,7 +36,7 @@ class QueenStatue3D extends CrystalStatue3D {
     const glb = this.glb, { root, skeleton, byName } = glbBones(glb);
     this.bones = byName;
     this.body = new THREE.Group();
-    this.body.scale.setScalar(QUEEN_SCALE);
+    this.body.scale.setScalar(this.scale);
     this.body.add(root);
     this.bodyGroup.add(this.body);
     this.bodyGroup.updateMatrixWorld(true);
@@ -42,7 +45,7 @@ class QueenStatue3D extends CrystalStatue3D {
       g.setIndex(new THREE.BufferAttribute(glb.accessor(p.indices).array, 1));
       for (const [name, i] of [['position', a.POSITION], ['normal', a.NORMAL], ['uv', a.TEXCOORD_0], ['skinIndex', a.JOINTS_0], ['skinWeight', a.WEIGHTS_0]]) g.setAttribute(name, glb.attribute(i));
       g.setAttribute('aShade', glb.attribute(a.COLOR_0));
-      if (a.TANGENT !== undefined) g.setAttribute('aStrand', glb.attribute(a.TANGENT));       // hair only: the way it runs
+      if (a.TANGENT !== undefined && glb.json.accessors[a.TANGENT].type === 'VEC3') g.setAttribute('aStrand', glb.attribute(a.TANGENT));       // hair only: the way it runs
       const m = new THREE.SkinnedMesh(g, this.parts[p.material]);
       this.body.add(m);
       m.bind(skeleton, new THREE.Matrix4());
@@ -50,9 +53,14 @@ class QueenStatue3D extends CrystalStatue3D {
       return m;
     });
 
+    this.rig(root, byName, glbClips(glb));
+  }
+
+  /* Everything that moves her: the clips, and the bones turned by hand on top of them */
+  rig(root, byName, clips) {
     this.mixer = new THREE.AnimationMixer(root);
-    const clips = glbClips(glb);
     this.clips = {};
+    this.stride = { count: 1, from: 0 };     // strides in the walk clip, and where in it the left foot is furthest forward
     for (const name of ['Idle', 'Walk', 'Curtsy']) {
       const c = this.clips[name] = this.mixer.clipAction(clips[name]);
       c.play(); c.timeScale = 0; c.setEffectiveWeight(name === 'Idle' ? 1 : 0);
@@ -61,10 +69,10 @@ class QueenStatue3D extends CrystalStatue3D {
 
     // Skirt bones stand in a ring: each with the angle it hangs at
     this.skirt = [['F', 0], ['FL', 1], ['L', 2], ['BL', 3], ['B', 4], ['BR', 5], ['R', 6], ['FR', 7]]
-      .map(([n, i]) => ({ upper: byName[`skirt_${n}1`], lower: byName[`skirt_${n}2`], s: Math.sin(i * Math.PI / 4), c: Math.cos(i * Math.PI / 4) }));
+      .map(([n, i]) => ({ upper: byName[`skirt_${n}1`], lower: byName[`skirt_${n}2`], s: Math.sin(i * Math.PI / 4), c: Math.cos(i * Math.PI / 4) })).filter(k => k.upper && k.lower);
     // Bones moved by hand after the clip has posed them, with the pose the clip gave them
     this.moved = [...this.skirt.flatMap(k => [k.upper, k.lower]), ...['hips', 'spine', 'upperLeg_L', 'upperLeg_R', 'neck', 'head', 'eye_L', 'eye_R', 'chest', 'upperArm_L', 'upperArm_R', 'lowerArm_L', 'lowerArm_R',
-      'sleeve_L1', 'sleeve_R1', 'braid_L2', 'braid_R2'].map(n => byName[n])].map(bone => ({ bone, clean: bone.quaternion.clone() }));
+      'sleeve_L1', 'sleeve_R1', 'braid_L2', 'braid_R2'].map(n => byName[n]).filter(Boolean)].map(bone => ({ bone, clean: bone.quaternion.clone() }));
     this.hipsAt = byName.hips.position.clone();
     this.turn = new THREE.Quaternion(); this.euler = new THREE.Euler();
   }
@@ -106,8 +114,11 @@ class QueenStatue3D extends CrystalStatue3D {
     return flat;
   }
 
+  /* Move a bone, in metres of the model */
+  shift(bone, x, y, z) { bone.position.x += x; bone.position.y += y; bone.position.z += z; }
+
   /* Add a turn to what the clip already did, in the space of the parent bone */
-  twist(bone, x, y, z) { bone.quaternion.premultiply(this.turn.setFromEuler(this.euler.set(x, y, z))); }
+  twist(bone, x, y, z) { if (bone) bone.quaternion.premultiply(this.turn.setFromEuler(this.euler.set(x, y, z))); }
 
   /* The clips walk her stiffly. Over the leg that carries her the hip rises and moves out, the
    * shoulders answer the other way, and her feet fall on one line. Standing, she rests on one
@@ -115,7 +126,7 @@ class QueenStatue3D extends CrystalStatue3D {
   sway(a, go, free, rest) {
     const B = this.bones, over = Math.sin(a) * go * free, lead = Math.cos(a) * go * free, lean = rest * (1 - go) * free;
     const roll = 0.088 * over + 0.050 * lean, turn = -0.085 * lead + 0.035 * lean;
-    B.hips.position.x += 0.022 * over + 0.018 * lean;
+    this.shift(B.hips, 0.022 * over + 0.018 * lean, 0, 0);
     this.twist(B.hips, 0, turn, roll);
     this.twist(B.spine, -0.012 * go, -turn * 0.75, -roll * 0.70);
     this.twist(B.chest, 0.015 * go, -turn * 0.65, -roll * 0.55);
@@ -137,7 +148,7 @@ class QueenStatue3D extends CrystalStatue3D {
     }
     const go = phase === null ? 0 : walk;
     Idle.time = still ? 0 : time % Idle.getClip().duration;
-    Walk.time = phase === null ? 0 : (phase / WALK_STEP % 1) * Walk.getClip().duration;
+    Walk.time = phase === null ? 0 : ((phase / WALK_STEP / this.stride.count + this.stride.from) % 1) * Walk.getClip().duration;
     Walk.setEffectiveWeight(go * (1 - bow)); Curtsy.setEffectiveWeight(bow); Idle.setEffectiveWeight((1 - go) * (1 - bow));
     for (const m of this.moved) m.bone.quaternion.copy(m.clean);
     B.hips.position.copy(this.hipsAt);

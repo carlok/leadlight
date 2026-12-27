@@ -43,7 +43,10 @@ class Soundtrack {
     this.lightMask = 7;
     this.activeSources = new Set();
     this.strings = new Map();      // rendered harp strings, by MIDI note
+    this.onChange = () => {};      // the browser let the sound in, or held it back
   }
+
+  get playing() { return Boolean(this.ctx) && this.ctx.state === 'running' && !this.muted; }
 
   midiToFreq(m) {
     return 440 * Math.pow(2, (m - 69) / 12);
@@ -82,7 +85,7 @@ class Soundtrack {
         this.master.gain.cancelScheduledValues(now);
         this.master.gain.setValueAtTime(0.42, now);
       }
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state !== 'running') {
         this.ctx.resume().catch(() => {});
       }
       this.startScheduler();
@@ -91,6 +94,7 @@ class Soundtrack {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
+    this.ctx.onstatechange = () => this.onChange();
 
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.42;
@@ -170,7 +174,7 @@ class Soundtrack {
         this.master.gain.cancelScheduledValues(now);
         this.master.gain.setValueAtTime(0.42, now);
       }
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state !== 'running') {
         this.ctx.resume().catch(() => {});
       }
       this.startScheduler();

@@ -4,7 +4,7 @@
 
 const SURFACE = {
   PLAIN: 0, ASHLAR: 1, DRESSED: 2, VAULT: 3, METAL: 4, WOOD: 5,
-  TAPESTRY: 6, SKIN: 7, SILK: 8, HAIR: 9, PAVING: 10, WAX: 11, BRICK: 12,
+  TAPESTRY: 6, SKIN: 7, SILK: 8, HAIR: 9, PAVING: 10, WAX: 11,
 };
 
 const SURFACE_FS = `
@@ -58,7 +58,7 @@ void main() {
   vec3 alb = uColor, bump = vec3(0.0), emit = uEmissive * uEmissiveIntensity;
   float rough = uRough, metal = uMetal, ao = screenAO();
 
-  if (uKind == ${SURFACE.ASHLAR} || uKind == ${SURFACE.DRESSED} || uKind == ${SURFACE.PAVING} || uKind == ${SURFACE.BRICK}) {
+  if (uKind == ${SURFACE.ASHLAR} || uKind == ${SURFACE.DRESSED} || uKind == ${SURFACE.PAVING}) {
     vec3 fine;
     vec4 st = triplanar(P, N, uKind == ${SURFACE.DRESSED} ? 0.62 : 0.38, fine);
     vec4 big = texture2D(tStone, (P.xy + P.zx * 0.7) * 0.071);
@@ -75,8 +75,7 @@ void main() {
       vec2 q = an.x > 0.6 ? P.zy : (an.y > 0.6 ? P.xz : P.xy);
       vec2 id, sl;
       vec2 size = uKind == ${SURFACE.PAVING} ? vec2(1.25, 0.95) : vec2(0.78, 0.37);
-      float j = uKind == ${SURFACE.BRICK} ? 1.0 : blocks(q, size, uKind == ${SURFACE.PAVING} ? 0.007 : 0.005, id, sl);
-      if (uKind == ${SURFACE.BRICK}) { id = floor(vec2(P.x * 2.17 + floor(P.y * 4.0) * 0.5, P.y * 4.0)); sl = vec2(0.0); }
+      float j = blocks(q, size, uKind == ${SURFACE.PAVING} ? 0.007 : 0.005, id, sl);
       float h = hash21(id + 3.0);
       alb *= mix(vec3(0.80, 0.81, 0.85), vec3(1.14, 1.05, 0.94), h) * (0.84 + 0.32 * hash21(id * 2.3));
       // Edges are chipped and the lime mortar is close to the stone in colour
