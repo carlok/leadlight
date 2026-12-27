@@ -41,9 +41,8 @@ class QueenStatue3D extends CrystalStatue3D {
       const g = new THREE.BufferGeometry(), a = p.attributes;
       g.setIndex(new THREE.BufferAttribute(glb.accessor(p.indices).array, 1));
       for (const [name, i] of [['position', a.POSITION], ['normal', a.NORMAL], ['uv', a.TEXCOORD_0], ['skinIndex', a.JOINTS_0], ['skinWeight', a.WEIGHTS_0]]) g.setAttribute(name, glb.attribute(i));
-      const shade = glb.accessor(a.COLOR_0), rgb = new Uint8Array(shade.count * 3);
-      for (let i = 0; i < shade.count; i++) for (let c = 0; c < 3; c++) rgb[i * 3 + c] = shade.array[i * shade.size + c];
-      g.setAttribute('aShade', new THREE.BufferAttribute(rgb, 3, true));
+      g.setAttribute('aShade', glb.attribute(a.COLOR_0));
+      if (a.TANGENT !== undefined) g.setAttribute('aStrand', glb.attribute(a.TANGENT));       // hair only: the way it runs
       const m = new THREE.SkinnedMesh(g, this.parts[p.material]);
       this.body.add(m);
       m.bind(skeleton, new THREE.Matrix4());
@@ -64,17 +63,59 @@ class QueenStatue3D extends CrystalStatue3D {
     this.skirt = [['F', 0], ['FL', 1], ['L', 2], ['BL', 3], ['B', 4], ['BR', 5], ['R', 6], ['FR', 7]]
       .map(([n, i]) => ({ upper: byName[`skirt_${n}1`], lower: byName[`skirt_${n}2`], s: Math.sin(i * Math.PI / 4), c: Math.cos(i * Math.PI / 4) }));
     // Bones moved by hand after the clip has posed them, with the pose the clip gave them
-    this.moved = [...this.skirt.flatMap(k => [k.upper, k.lower]), ...['neck', 'head', 'eye_L', 'eye_R', 'chest', 'upperArm_L', 'upperArm_R', 'lowerArm_L', 'lowerArm_R',
+    this.moved = [...this.skirt.flatMap(k => [k.upper, k.lower]), ...['hips', 'spine', 'upperLeg_L', 'upperLeg_R', 'neck', 'head', 'eye_L', 'eye_R', 'chest', 'upperArm_L', 'upperArm_R', 'lowerArm_L', 'lowerArm_R',
       'sleeve_L1', 'sleeve_R1', 'braid_L2', 'braid_R2'].map(n => byName[n])].map(bone => ({ bone, clean: bone.quaternion.clone() }));
+    this.hipsAt = byName.hips.position.clone();
     this.turn = new THREE.Quaternion(); this.euler = new THREE.Euler();
   }
 
-  buildHead() {}
+  /* Lashes: the model has none. They stand along the edge of each upper lid and dip with a blink. */
+  buildHead() {
+    const g = this.skins.find(m => m.material === this.skinPart).geometry, P = g.attributes.position, U = g.attributes.uv;
+    const inverse = this.skins[0].skeleton.boneInverses[this.skins[0].skeleton.bones.indexOf(this.bones.head)];
+    this.lashes = [-1, 1].map(side => {
+      const rim = [];
+      for (let i = 0; i < P.count; i++) {
+        const u = side < 0 ? U.getX(i) : 0.965 - U.getX(i);
+        if (Math.abs(U.getY(i) - 0.1978) < 0.003 && u > 0.20 && u < 0.386 && P.getX(i) * side > 0) rim.push(new THREE.Vector3().fromBufferAttribute(P, i));
+      }
+      rim.sort((a, b) => (a.x - b.x) * side);
+      const edge = new THREE.CatmullRomCurve3(rim), at = [], lid = new THREE.Vector3(side * 0.0315, 1.5692, 0.072), rnd = seeded(31);
+      for (let i = 0; i < 34; i++) {
+        const k = 0.10 + 0.86 * i / 33, from = edge.getPoint(k), long = (0.0028 + 0.0046 * Math.pow(k, 1.3)) * (0.8 + 0.4 * rnd()), out = side * (k - 0.35) * 0.85 + (rnd() - 0.5) * 0.2;
+        const mid = from.clone().add(new THREE.Vector3(out * long * 0.45, long * 0.10, long * 0.62)), tip = from.clone().add(new THREE.Vector3(out * long, long * 0.62, long * 0.95));
+        const wide = new THREE.Vector3(0.00026, 0, 0);
+        for (const v of [from.clone().sub(wide), from.clone().add(wide), mid.clone().add(wide), from.clone().sub(wide), mid.clone().add(wide), mid.clone().sub(wide), mid.clone().sub(wide), mid.clone().add(wide), tip]) at.push(v.x - lid.x, v.y - lid.y, v.z - lid.z);
+      }
+      const fringe = new THREE.BufferGeometry();
+      fringe.setAttribute('position', new THREE.BufferAttribute(new Float32Array(at), 3));
+      fringe.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(at.length).fill(0.577), 3));
+      return this.mesh(this.bones.head, fringe, this.lashMat, ...lid.applyMatrix4(inverse).toArray());
+    });
+  }
 
   curtsy() { if (this.bow < 0) this.bow = performance.now() * 0.001; }
 
   /* Add a turn to what the clip already did, in the space of the parent bone */
   twist(bone, x, y, z) { bone.quaternion.premultiply(this.turn.setFromEuler(this.euler.set(x, y, z))); }
+
+  /* The clips walk her stiffly. Over the leg that carries her the hip rises and moves out, the
+   * shoulders answer the other way, and her feet fall on one line. Standing, she rests on one
+   * leg and now and then on the other. a: angle in the stride, the left foot down up to half way. */
+  sway(a, go, free, rest) {
+    const B = this.bones, over = Math.sin(a) * go * free, lead = Math.cos(a) * go * free, lean = rest * (1 - go) * free;
+    const roll = 0.088 * over + 0.050 * lean, turn = -0.085 * lead + 0.035 * lean;
+    B.hips.position.x += 0.022 * over + 0.018 * lean;
+    this.twist(B.hips, 0, turn, roll);
+    this.twist(B.spine, -0.012 * go, -turn * 0.75, -roll * 0.70);
+    this.twist(B.chest, 0.015 * go, -turn * 0.65, -roll * 0.55);
+    this.twist(B.neck, 0, 0, roll * 0.10);
+    this.twist(B.head, 0, 0, 0.045 * lean + 0.020 * over);
+    const line = 0.062 * go * free;
+    this.twist(B.upperLeg_L, 0, 0, -roll * 0.9 - line);
+    this.twist(B.upperLeg_R, 0, 0, -roll * 0.9 + line);
+    this.level = -roll * 0.45;               // the skirt hangs, it does not tilt as far as she does
+  }
 
   pose({ walk, phase = null, time, jumping = false, still = false, dt, yaw = 0, x = 0, z = 0 }) {
     const { Idle, Walk, Curtsy } = this.clips, B = this.bones, L = this.lag;
@@ -89,8 +130,11 @@ class QueenStatue3D extends CrystalStatue3D {
     Walk.time = phase === null ? 0 : (phase / WALK_STEP % 1) * Walk.getClip().duration;
     Walk.setEffectiveWeight(go * (1 - bow)); Curtsy.setEffectiveWeight(bow); Idle.setEffectiveWeight((1 - go) * (1 - bow));
     for (const m of this.moved) m.bone.quaternion.copy(m.clean);
+    B.hips.position.copy(this.hipsAt);
     this.mixer.update(0);
     for (const m of this.moved) m.clean.copy(m.bone.quaternion);
+    this.hipsAt.copy(B.hips.position);
+    this.sway(phase === null ? 0 : phase / WALK_STEP * Math.PI * 2, go, 1 - bow, still ? 1 : Math.tanh(2.4 * Math.sin(time * 0.37)));
 
     // Head and eyes
     const [ty, tp] = this.aimHead({ walk, time, still, dt, yaw, x, z });
@@ -98,7 +142,9 @@ class QueenStatue3D extends CrystalStatue3D {
     this.twist(B.neck, this.headPitch * 0.35 * free, this.headYaw * 0.40 * free, 0);
     this.twist(B.head, this.headPitch * 0.50 * free, this.headYaw * 0.45 * free, this.headYaw * -0.05);
     for (const e of [B.eye_L, B.eye_R]) this.twist(e, clamp((tp - this.headPitch) * 0.5 + this.headPitch * 0.12, -0.25, 0.25), clamp((ty - this.headYaw) * 0.7 + this.headYaw * 0.12, -0.4, 0.4), 0);
-    this.skinPart.uniforms.uBlink.value = still ? 0 : 1 - this.blinkOpen(time);
+    const shut = this.skinPart.uniforms.uBlink.value = still ? 0 : 1 - this.blinkOpen(time);
+    for (const l of this.lashes) l.rotation.x = shut * 0.62;
+    if (still) for (const k of this.skirt) this.twist(k.upper, 0, 0, this.level);
     if (still) {                             // back in the round window, lit from behind like the glass around her
       for (const p of this.parts) p.uniforms.uGlow.value.multiplyScalar(4.5);
       return;
@@ -108,7 +154,7 @@ class QueenStatue3D extends CrystalStatue3D {
     for (const k of this.skirt) {
       const swirl = L.twist * 0.32, ahead = L.z < 0 ? 1 - 0.55 * Math.max(k.c, 0) : 1;       // the front lies against her legs
       const dx = L.x + swirl * k.c, dz = L.z * ahead - swirl * k.s;
-      this.twist(k.upper, -dz * 0.55, 0, dx * 0.55);
+      this.twist(k.upper, -dz * 0.55, 0, dx * 0.55 + this.level);
       this.twist(k.lower, -dz * 0.75, 0, dx * 0.75);
     }
     for (const s of [B.sleeve_L1, B.sleeve_R1]) this.twist(s, -L.hz * 0.5, 0, L.hx * 0.5);
