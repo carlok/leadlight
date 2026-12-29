@@ -6,7 +6,7 @@
 
 [Watch the 29-second film on YouTube](https://www.youtube.com/shorts/-frf1Q6tbjg): how she leaves her window, then three windows of play.
 
-![The Queen in a sapphire gown between three stained-glass windows, violet, cyan and red, their light lying in coloured shapes on the mosaic floor](img/hero-windows.jpg)
+![The Queen in a cyan gown before three stained-glass windows, violet, cyan and red. Their light lies in coloured shapes on the mosaic floor, with a chest on one side and an armchair on the other](img/hero-windows.jpg)
 
 Each morning the Queen steps out of her stained-glass window. She can walk only in light of her own colour, and she has to be home before the sun sets. The sun moves, so the coloured light moves across the floor with it, and the way home opens and closes.
 
