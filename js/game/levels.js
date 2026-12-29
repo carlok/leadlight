@@ -3,12 +3,18 @@
 /* =========================================================================
  * 2. SEVEN CENTERED & SYMMETRIC CATHEDRAL LEVELS & TEST VECTORS
  * ========================================================================= */
+/* things: the furniture, see furniture.js. slow: how much longer than usual the day lasts, for the
+ * hours with more to walk round. */
+const dayOf = (level, pace) => Math.round(pace * (level.slow || 1) * 8) / 8;
+
 const LEVELS = [
   {
     id: "01-lauds", name: "I · Lauds", tale: "First light. The red glass wakes, and so does she.", desc: "Follow the red light home",
     teach: "Stay in light of your own colour. White circles are always safe.",
     sun0: 0.0, start: { x: 13.5, y: 4.5, mask: 4 }, goal: { x: 2.5, y: 4.5, r: 0.55, mask: 4 },
     candles: [{ x: 13.5, y: 4.5, r: 0.85 }, { x: 2.5, y: 4.5, r: 0.85 }], kilns: [],
+    things: [{ kind: "table", x: 10.4, y: 2.1, turn: -12 },
+             { kind: "armchair", x: 7.9, y: 6.9, turn: 165 }],
     panels: [{
       y: 0, outside: "opaque",
       regions: [{ poly: [[6.5, 1], [9.5, 1], [9.5, 4.6], [8.0, 5.65], [6.5, 4.6]], mask: 4 }]
@@ -20,6 +26,10 @@ const LEVELS = [
     sun0: 0.0, start: { x: 13.5, y: 4.5, mask: 4 }, goal: { x: 2.5, y: 4.5, r: 0.55, mask: 1 },
     candles: [{ x: 13.5, y: 4.5, r: 0.85 }, { x: 8.0, y: 2.4, r: 0.92 }, { x: 2.5, y: 4.5, r: 0.85 }],
     kilns: [{ x: 8.0, y: 2.4, r: 0.52, mask: 1 }],
+    slow: 1.1,
+    things: [{ kind: "chess", x: 10.45, y: 1.8 },
+             { kind: "armchair", x: 5.45, y: 1.6, turn: 150 },
+             { kind: "chest", x: 9.2, y: 7.0, turn: 8 }],
     panels: [{
       y: 0, outside: "opaque",
       regions: [
@@ -33,6 +43,11 @@ const LEVELS = [
     teach: "Two panes in a row let through only what they share: gold and cyan leave green.",
     sun0: 0.0, start: { x: 13.4, y: 5.2, mask: 2 }, goal: { x: 2.6, y: 5.2, r: 0.55, mask: 2 },
     candles: [{ x: 13.4, y: 5.2, r: 0.85 }, { x: 2.6, y: 5.2, r: 0.85 }], kilns: [],
+    slow: 1.1,
+    things: [{ kind: "table", x: 9.9, y: 3.4, turn: -30 },
+             { kind: "chest", x: 5.35, y: 2.85, turn: 150 },
+             { kind: "harp", x: 7.9, y: 6.7, turn: 20 },
+             { kind: "stool", x: 7.35, y: 7.05 }],
     panels: [
       { y: 0, outside: "opaque", regions: [{ poly: [[4.8, 1], [11.2, 1], [11.2, 4.6], [8.0, 5.65], [4.8, 4.6]], mask: 6 }] },
       { y: 1.3, outside: "clear", regions: [{ poly: [[5.6, 1.5], [10.4, 1.5], [10.4, 4.6], [5.6, 4.6]], mask: 3 }] }
@@ -44,6 +59,10 @@ const LEVELS = [
     sun0: 0.0, start: { x: 13.5, y: 5.0, mask: 2 }, goal: { x: 2.5, y: 5.0, r: 0.55, mask: 1 },
     candles: [{ x: 13.5, y: 5.0, r: 0.85 }, { x: 8.0, y: 2.4, r: 0.92 }, { x: 2.5, y: 5.0, r: 0.85 }],
     kilns: [{ x: 8.0, y: 2.4, r: 0.52, mask: 1 }],
+    slow: 1.15,
+    things: [{ kind: "harp", x: 11.5, y: 3.3, turn: 50 },
+             { kind: "chest", x: 5.5, y: 2.2, turn: 70 },
+             { kind: "table", x: 8.1, y: 7.0, turn: 4 }],
     panels: [
       {
         y: 0, outside: "opaque",
@@ -72,6 +91,11 @@ const LEVELS = [
       { x: 2.5, y: 4.5, r: 0.85 }
     ],
     kilns: [{ x: 9.65, y: 2.4, r: 0.52, mask: 3 }, { x: 6.35, y: 2.4, r: 0.52, mask: 5 }],
+    slow: 1.2,
+    things: [{ kind: "armchair", x: 11.4, y: 2.4, turn: 220 },
+             { kind: "chest", x: 4.7, y: 2.55, turn: -40 },
+             { kind: "chess", x: 8.2, y: 6.5 },
+             { kind: "stool", x: 8.85, y: 6.75 }],
     panels: [{
       y: 0, outside: "opaque",
       regions: [
@@ -87,6 +111,10 @@ const LEVELS = [
     sun0: 0.0, start: { x: 13.5, y: 5.0, mask: 4 }, goal: { x: 2.5, y: 5.0, r: 0.55, mask: 6 },
     candles: [{ x: 13.5, y: 5.0, r: 0.85 }, { x: 8.0, y: 2.4, r: 0.92 }, { x: 2.5, y: 5.0, r: 0.85 }],
     kilns: [{ x: 8.0, y: 2.4, r: 0.52, mask: 6 }],
+    slow: 1.15,
+    things: [{ kind: "table", x: 10.7, y: 2.9, turn: -45 },
+             { kind: "harp", x: 5.1, y: 1.35, turn: 80 },
+             { kind: "armchair", x: 7.7, y: 6.8, turn: 195 }],
     panels: [
       { y: 0, outside: "opaque", regions: [{ poly: [[3.6, 1], [12.4, 1], [12.4, 4.6], [8.0, 5.65], [3.6, 4.6]], mask: 6 }] },
       { y: 1.2, outside: "clear", regions: [{ poly: [[8.1, 1.5], [12.2, 1.5], [12.2, 4.6], [8.1, 4.6]], mask: 5 }] }
@@ -98,6 +126,10 @@ const LEVELS = [
     sun0: 0.0, start: { x: 13.5, y: 5.0, mask: 4 }, goal: { x: 2.5, y: 5.0, r: 0.55, mask: 2 },
     candles: [{ x: 13.5, y: 5.0, r: 0.85 }, { x: 8.0, y: 2.4, r: 0.92 }, { x: 2.5, y: 5.0, r: 0.85 }],
     kilns: [{ x: 8.0, y: 2.4, r: 0.52, mask: 2 }],
+    slow: 1.2,
+    things: [{ kind: "chest", x: 11.5, y: 3.5, turn: 40 },
+             { kind: "armchair", x: 5.4, y: 2.3, turn: 240 },
+             { kind: "table", x: 8.4, y: 6.9, turn: -6 }],
     panels: [
       {
         y: 0, outside: "opaque",
@@ -123,6 +155,12 @@ const LEVELS = [
     sun0: 0.0, start: { x: 13.5, y: 5.0, mask: 1 }, goal: { x: 2.5, y: 5.0, r: 0.55, mask: 3 },
     candles: [{ x: 13.5, y: 5.0, r: 0.85 }, { x: 8.0, y: 2.4, r: 0.92 }, { x: 2.5, y: 5.0, r: 0.85 }],
     kilns: [{ x: 8.0, y: 2.4, r: 0.52, mask: 3 }],
+    slow: 1.2,
+    things: [{ kind: "table", x: 11.6, y: 2.7, turn: -50 },
+             { kind: "harp", x: 5.3, y: 2.05, turn: -30 },
+             { kind: "chess", x: 8.1, y: 6.5 },
+             { kind: "stool", x: 7.45, y: 6.7 },
+             { kind: "stool", x: 8.72, y: 6.2 }],
     panels: [
       {
         y: 0, outside: "opaque",

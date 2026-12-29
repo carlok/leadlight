@@ -130,17 +130,7 @@ function buildCathedral(scene, M) {
   for (const [r, t, z] of [[1.42, 0.09, 0.10], [1.22, 0.06, 0.05], [0.42, 0.05, 0.05]]) b.add(M.dressed, new THREE.TorusGeometry(r, t, 10, 64), 0, 7.2, face - z);
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; b.add(M.dressed, chamferBox(0.055, 0.80, 0.08, 0.012), Math.sin(a) * 0.82, 7.2 + Math.cos(a) * 0.82, face - 0.05, 0, 0, -a); }
 
-  // Oak pews down the nave, a clear aisle between them
-  for (let i = 0; i < 7; i++) for (const side of [-1, 1]) {
-    const z = 12.9 + i * 1.28, x = side * 3.75, w = 4.4;
-    b.add(M.pew, chamferBox(w, 0.05, 0.40, 0.012), x, low + 0.46, z);
-    b.add(M.pew, chamferBox(w, 0.46, 0.045, 0.012), x, low + 0.74, z + 0.20, 0.10);
-    b.add(M.pew, chamferBox(w, 0.055, 0.09, 0.015), x, low + 0.985, z + 0.225);
-    for (const e of [-w / 2, w / 2]) {
-      b.add(M.pew, chamferBox(0.07, 1.02, 0.50, 0.02), x + e, low + 0.51, z + 0.03);
-      b.add(M.pew, new THREE.SphereGeometry(0.055, 12, 10), x + e, low + 1.07, z + 0.20);
-    }
-  }
+  furnishHall(b, M, doorWicks);
 
   // Tapestries, benches and iron sconces beside the playing floor, sparser beyond
   const iron = tubeThrough([[0, -0.30, 0], [0.10, -0.28, 0], [0.24, -0.14, 0], [0.30, 0.0, 0]].map(v => new THREE.Vector3(...v)), 0.016, 14, 6);
@@ -148,6 +138,7 @@ function buildCathedral(scene, M) {
   for (let i = 0; i < bays - 1; i++) {
     const zc = pierZ[i] + bay / 2, ground = zc < 9 ? 0 : low;
     for (const side of [-1, 1]) {
+      if (side < 0 && i === 3) continue;                    // the hearth stands here
       const wx = side * (half + 0.26);
       if (i < 5) {
         b.add(M.tapestry, new THREE.PlaneGeometry(1.32, 2.35), wx, 3.05, zc, 0, -side * Math.PI / 2);

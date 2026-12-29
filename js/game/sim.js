@@ -156,18 +156,22 @@ function stepSim(s, input) {
   const mag = Math.hypot(vx, vy);
   if (mag > 1) { vx /= mag; vy /= mag; }
   s.moving = mag > 0.02;
+  // Furniture and the edge of the floor hold her back; her steps keep to the way she really makes
+  const fromX = s.x, fromY = s.y;
+  [s.x, s.y] = besideThings(s.level, s.x + vx * WALK_SPEED * SIM_DT, s.y + vy * WALK_SPEED * SIM_DT);
+  s.x = clamp(s.x, EDGE_MARGIN, WORLD_W - EDGE_MARGIN);
+  s.y = clamp(s.y, EDGE_MARGIN, WORLD_H - EDGE_MARGIN);
   if (s.moving) {
-    s.walkPhase += SIM_DT * 8.2 * Math.min(1, mag);
+    const made = Math.min(1, Math.hypot(s.x - fromX, s.y - fromY) / (WALK_SPEED * SIM_DT));
+    s.walkPhase += SIM_DT * 8.2 * made;
     if (Math.abs(vx) > 0.02) s.facing = vx > 0 ? 1 : -1;
     const targetYaw = Math.atan2(vx, vy);
     let diff = targetYaw - s.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     s.yaw += diff * Math.min(1, SIM_DT * 12);
+    if (made < 0.12) s.moving = false;           // up against something: she stands, facing it
   }
-
-  s.x = clamp(s.x + vx * WALK_SPEED * SIM_DT, EDGE_MARGIN, WORLD_W - EDGE_MARGIN);
-  s.y = clamp(s.y + vy * WALK_SPEED * SIM_DT, EDGE_MARGIN, WORLD_H - EDGE_MARGIN);
 
   // Easter egg: walking right onto the far-right bottom corner brick makes her jump!
   if (s.x >= WORLD_W - 0.85 && s.y >= WORLD_H - 0.85 && s.jumpHeight === 0 && s.cornerJumpCooldown <= 0) {

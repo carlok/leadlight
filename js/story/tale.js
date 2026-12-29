@@ -51,6 +51,8 @@ const TALE = [
     from: { pos: [3.7, 1.22, 5.5], look: [5.5, 1.02, 4.5], fov: 36 }, to: { pos: [4.35, 1.26, 5.15], look: [5.5, 1.12, 4.5], fov: 34 },
   },
 ];
+/* The tale is told in the first hour's hall before the furniture came: she and the camera need the floor */
+const TALE_HALL = { ...LEVELS[0], things: [] };
 const TALE_INKS = ['gold', 'ruby', 'violet', 'ruby', 'emerald', 'ruby', 'gold', 'sapphire', 'ruby'];
 
 /* Behind the title she steps out of her window, stands a while on its ledge, and goes back in */

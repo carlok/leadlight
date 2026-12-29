@@ -255,7 +255,8 @@
 .modal h3 { margin: 20px 0 8px; font: 600 23px/1.1 var(--display); color: #ffcf7d; }
 .modal ul { margin: 0; padding: 0; list-style: none; }
 .rules li { display: flex; gap: 12px; padding: 8px 0; font-size: 18px; line-height: 1.35; }
-.rules .swatch, .rules .sun i { width: 26px; height: 26px; margin-top: 1px; }
+.rules .swatch, .rules .sun i, .rules .thing i { width: 26px; height: 26px; margin-top: 1px; }
+.rules .thing i { flex: none; border-radius: 4px; background: repeating-linear-gradient(90deg, #8a6038 0 7px, #6d4826 7px 9px); }
 .rules .sun i { flex: none; border-radius: 50%; background: radial-gradient(circle at 40% 36%, #fff3d6, #ffb01f 58%, #c86412); }
 .mixes li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 5px 0; font-size: 18px; }
 .mixes i { color: var(--gold-dim); font-style: normal; }

@@ -1,7 +1,7 @@
 'use strict';
 
 /* Everything that changes from level to level: windows, the stone screen with the
- * second layer of glass, lamps, kilns and her own window. */
+ * second layer of glass, lamps, furniture, kilns and her own window. */
 
 const LAMP_Y = 3.1;         // the ring of the chandeliers
 
@@ -179,6 +179,7 @@ function buildLevelSet(group, level, baked, M, shared) {
   // Chandeliers: each white circle on the floor has one hanging over it
   const wicks = [];
   level.candles.forEach((c, i) => hangChandelier(b, M, wicks, c.x - 8, c.y, i));
+  furnishLevel(b, M, wicks, level.things || []);
   if (wicks.length) {
     const flames = flameMesh(wicks, M.flame);
     group.add(flames);

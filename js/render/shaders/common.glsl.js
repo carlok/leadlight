@@ -11,7 +11,8 @@ const MAX_REGIONS = 3;      // per panel
 const REGION_VERTS = 5;
 const MAX_CANDLES = 6;
 const MAX_KILNS = 4;
-const MAX_LIGHTS = 24;
+const MAX_LIGHTS = 26;
+const MAX_THINGS = 6;         // pieces of furniture in a level
 const BOUNCE_CELLS = 8;
 
 const NOISE_GLSL = `

@@ -16,9 +16,9 @@ const guestWord = name => (GUEST_WORDS.find(([, re]) => re.test(name.toLowerCase
 /* Names in use for the same bone: this game's, Mixamo, Unreal, VRM, Character Creator, Blender */
 const GUEST_BONES = [
   ['hips', /^(hips?|pelvis)$/], ['spine', /^(spine|spine0?1|waist)$/], ['chest', /^(chest|upperchest|spine0?2|spine0?3)$/], ['neck', /^neck(0?1|twist0?1)?$/], ['head', /^head$/],
-  ['eye', /^(eye|eyeball)$/], ['upperArm', /^(upperarm|arm)$/], ['lowerArm', /^(lowerarm|forearm)$/], ['upperLeg', /^(upperleg|upleg|thigh)$/], ['lowerLeg', /^(lowerleg|leg|shin|calf)$/], ['foot', /^foot$/],
+  ['eye', /^(eye|eyeball)$/], ['upperArm', /^(upperarm|arm)$/], ['lowerArm', /^(lowerarm|forearm)$/], ['hand', /^(hand|wrist)$/], ['upperLeg', /^(upperleg|upleg|thigh)$/], ['lowerLeg', /^(lowerleg|leg|shin|calf)$/], ['foot', /^foot$/],
 ];
-const PAIRED = ['eye', 'upperArm', 'lowerArm', 'upperLeg', 'lowerLeg', 'foot'];
+const PAIRED = ['eye', 'upperArm', 'lowerArm', 'hand', 'upperLeg', 'lowerLeg', 'foot'];
 
 function guestBone(name) {
   if (/^(skirt_[FBLR]{1,2}[12]|sleeve_[LR]1|braid_[LR]2)$/.test(name)) return name;
@@ -357,7 +357,38 @@ class GuestStatue3D extends QueenStatue3D {
   twist(bone, x, y, z) {
     if (bone) bone.quaternion.premultiply(bone.userData.out).premultiply(this.turn.setFromEuler(this.euler.set(x, y, z))).premultiply(bone.userData.in);
   }
-  sway(a, go, free, rest) { super.sway(a, go, free * this.fit.sway, rest); }
+  /* fit.sway is for standing. fit.stroll, if she has it, is for walking, and frees her arms too. */
+  sway(a, go, free, rest) {
+    const { sway, stroll } = this.fit;
+    super.sway(a, go, free * (stroll || sway), rest, free * sway);
+    if (stroll && go > 0.001) this.swingArms(a, go * free);
+  }
+
+  /* Turn a bone so that the next one lies in this direction, seen from her own body */
+  aim(bone, next, x, y, z, share) {
+    const t = this.aiming || (this.aiming = { from: new THREE.Vector3(), to: new THREE.Vector3(), up: new THREE.Quaternion(), turn: new THREE.Quaternion(), none: new THREE.Quaternion() });
+    next.getWorldPosition(t.to); bone.getWorldPosition(t.from);
+    t.from.subVectors(t.to, t.from).normalize();
+    t.to.set(x, y, z).normalize().applyQuaternion(this.root.getWorldQuaternion(t.up));
+    t.turn.setFromUnitVectors(t.from, t.to); t.turn.slerp(t.none, 1 - share);
+    bone.parent.getWorldQuaternion(t.up);
+    bone.quaternion.premultiply(t.up).premultiply(t.turn).premultiply(t.up.invert());
+  }
+
+  /* Her walk clip keeps one hand at her waist. Here both arms go, each with the other side's foot:
+   * from the shoulder, elbows close and soft, the forearm a little late and the hand later still. */
+  swingArms(a, go) {
+    for (const [n, side, half] of [['L', 1, Math.PI], ['R', -1, 0]]) {
+      const arm = this.bones[`upperArm_${n}`], elbow = this.bones[`lowerArm_${n}`], hand = this.bones[`hand_${n}`];
+      if (!arm || !elbow || !hand) continue;
+      const w = Math.cos(a + half), late = Math.cos(a + half - 0.45), last = Math.cos(a + half - 1.0);
+      const up = 0.02 + 0.40 * w, low = up + 0.30 + 0.17 * late;
+      this.aim(arm, elbow, side * 0.27, -Math.cos(up), Math.sin(up), go);
+      this.aim(elbow, hand, side * (0.17 - 0.15 * late), -Math.cos(low), Math.sin(low), go);
+      this.twist(this.bones[`sleeve_${n}1`], -(0.16 - 0.24 * late) * go, 0, 0);          // the long sleeve hangs, however the arm goes
+      this.twist(hand, (0.10 - 0.20 * last) * go, 0, side * 0.12 * go);
+    }
+  }
 
   setColor(mask, safe, danger) { super.setColor(mask, safe, danger); this.danger = clamp(danger, 0, 1); }
 

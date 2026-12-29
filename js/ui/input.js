@@ -6,10 +6,13 @@
  * cb.isPlaying() says whether keys and touches belong to the game. While a menu
  * or the title is up they are left to the page, so menus work from the keyboard.
  * ========================================================================= */
+const STEERING = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD']);
+
 class InputController {
   constructor(appEl, canvasEl, touchBarEl, cb) {
     this.keys = new Set();
     this.kilnQueued = false;
+    this.tabbed = false;           // the focus was moved with Tab, and she has not walked since
     this.stickPointerId = null;
     this.stickOrigin = { x: 0, y: 0 };
     this.stickVec = { x: 0, y: 0 };
@@ -30,15 +33,21 @@ class InputController {
 
     window.addEventListener('keydown', e => {
       if (e.defaultPrevented || !this.cb.isPlaying() || e.metaKey || e.ctrlKey || e.altKey) return;
-      // A focused button keeps its own Space
-      const onButton = document.activeElement instanceof HTMLButtonElement && document.activeElement.matches(':focus-visible');
-      if (e.code === 'Space' && onButton) return;
+      // Space is a button's own only when Tab led there. A closed menu also leaves the focus on its
+      // button, and that must not take the kiln's key: walking or Space gives the keyboard back to her.
+      if (e.code === 'Tab') this.tabbed = true;
+      if (STEERING.has(e.code)) this.tabbed = false;
+      if (document.activeElement instanceof HTMLButtonElement && (e.code === 'Space' || STEERING.has(e.code))) {
+        if (this.tabbed) return;
+        document.activeElement.blur();
+      }
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
       if (e.code === 'Space' && !e.repeat) this.kilnQueued = true;
       if (!e.repeat) this.cb.onKey(e.code, e);
       this.keys.add(e.code);
     });
     window.addEventListener('keyup', e => this.keys.delete(e.code));
+    window.addEventListener('pointerdown', () => { this.tabbed = false; }, true);
     // A key released in another window never reports back
     window.addEventListener('blur', () => this.release());
 

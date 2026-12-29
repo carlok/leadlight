@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Leadlight: play</title>
-  <meta name="description" content="A puzzle in a cathedral of coloured light. Walk the Queen across the floor inside her own colour, and be home in the window before the sun sets." />
+  <meta name="description" content="A puzzle in a medieval hall of coloured light. Walk the Queen across the floor inside her own colour, and be home in the window before the sun sets." />
   <meta name="theme-color" content="#040509" />
   <script>
     /* Phones play inside phone.html, which turns the game to landscape */
@@ -40,7 +40,7 @@
     </header>
 
     <div id="stage-wrap">
-      <canvas id="gl" aria-label="A cathedral floor lit through stained glass"></canvas>
+      <canvas id="gl" aria-label="The floor of a medieval hall, lit through stained glass"></canvas>
 
       <!-- Gothic Celestial Sundial Arc SVG (Automatic Sun / Moon) -->
       <svg id="sun-arc" viewBox="0 0 16 9.15" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
@@ -357,6 +357,7 @@
   <!-- Plain scripts in dependency order, not modules: modules do not load from file:// -->
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script defer src="js/game/rules.js"></script>
+  <script defer src="js/game/furniture.js"></script>
   <script defer src="js/game/levels.js"></script>
   <script defer src="js/game/sim.js"></script>
   <script defer src="js/game/solver.js"></script>
@@ -376,6 +377,7 @@
   <script defer src="js/render/materials.js"></script>
   <script defer src="js/render/geometry.js"></script>
   <script defer src="js/render/cathedral.js"></script>
+  <script defer src="js/render/furniture.js"></script>
   <script defer src="js/render/her-window.js"></script>
   <script defer src="js/render/level-set.js"></script>
   <script defer src="js/render/sculpt.js"></script>

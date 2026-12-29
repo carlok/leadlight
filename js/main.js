@@ -145,12 +145,12 @@ function bootLeadlight() {
   function loadLevel(idx, tOverride, replayTicks) {
     levelIndex = ((idx % LEVELS.length) + LEVELS.length) % LEVELS.length;
     const lvl = LEVELS[levelIndex];
-    state = createSim(lvl, tOverride, opts.dayDuration);
+    state = createSim(lvl, tOverride, dayOf(lvl, opts.dayDuration));
     replayDriver = replayTicks ? new ReplayDriver(replayTicks) : null;
     waiting = !replayTicks;
     taught = 0;
     result = null;
-    watch = inAttract || replayTicks ? null : new LightWatch(lvl, opts.dayDuration);
+    watch = inAttract || replayTicks ? null : new LightWatch(lvl, state.dayDuration);
     renderer.setLevel(lvl);
     rig.face(state);
     hud.name.textContent = lvl.name;
@@ -172,7 +172,7 @@ function bootLeadlight() {
 
   /* A hall for scenes: the first hour's red window, or the white light of noon */
   function openHall(kind) {
-    const lvl = kind === 'noon' ? INTRO_LEVEL : LEVELS[0];
+    const lvl = kind === 'noon' ? INTRO_LEVEL : TALE_HALL;
     if (renderer.level !== lvl) renderer.setLevel(lvl);
     renderer.statue.mode = 'normal';
     state = createSim(lvl, 0.4, opts.dayDuration);
@@ -310,7 +310,7 @@ function bootLeadlight() {
     LEVELS.forEach((lvl, idx) => {
       const btn = document.createElement('button');
       btn.className = 'level-item' + (idx === levelIndex && !inAttract ? ' current' : '') + (lvl.extra ? ' extra' : '');
-      const best = Progress.best(lvl.id, opts.dayDuration);
+      const best = Progress.best(lvl.id, dayOf(lvl, opts.dayDuration));
       const here = idx === levelIndex && !inAttract;
       if (here) btn.setAttribute('aria-current', 'true');
       btn.type = 'button';
@@ -342,7 +342,7 @@ function bootLeadlight() {
     setTimeout(() => {
       box.innerHTML = '';
       LEVELS.forEach((lvl, idx) => {
-        const res = solveLevelBFS(lvl, opts.dayDuration);
+        const res = solveLevelBFS(lvl, dayOf(lvl, opts.dayDuration));
         const row = document.createElement('div');
         row.className = 'solver-row';
         row.innerHTML = `<span><strong>${lvl.name}</strong> — <span class="${res.solvable ? 'pass' : 'fail-txt'}">${res.solvable ? res.seconds.toFixed(2) + 's' : 'Unsolvable'}</span> (${res.ticks.length} ticks)</span>`;
@@ -448,7 +448,7 @@ function bootLeadlight() {
     [7, 'White light holds everyone. The white circles under the chandeliers are always safe, and she comes back to the last one.'],
     [3, 'A kiln gives her a new colour. Step up to it and press Space, or tap it.'],
     [5, 'Her place in the narrow window is empty. Its border shows the colour she must be when she gets there.'],
-  ].map(([m, t]) => `<li>${swatch(m)}<span>${t}</span></li>`).join('') + `<li class="sun"><i></i><span>The coloured light crosses the floor as the sun moves. The day starts with her first step.</span></li>`;
+  ].map(([m, t]) => `<li>${swatch(m)}<span>${t}</span></li>`).join('') + `<li class="sun"><i></i><span>The coloured light crosses the floor as the sun moves, a little slower in the harder hours. The day starts with her first step.</span></li><li class="thing"><i></i><span>Tables, chairs and chests stand in her way, never in the way of the light. Walk round them.</span></li>`;
   document.getElementById('how-mixes').innerHTML = [[6, 3, 2], [5, 3, 1], [6, 5, 4]]
     .map(([a, b, c]) => `<li>${swatch(a)} ${COLOUR_NAMES[a]} <i>through</i> ${swatch(b)} ${COLOUR_NAMES[b]} <i>leaves</i> ${swatch(c)} ${COLOUR_NAMES[c]}</li>`).join('');
 
@@ -506,7 +506,7 @@ function bootLeadlight() {
       else if (code === 'KeyF') toggleFull();
       else if (code === 'KeyM') toggleMute(!opts.muted);
       else if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); }
-      else if (code === 'Space' || code === 'Enter') hurryHome();
+      else if (code === 'Space' || code === 'Enter') { hurryHome(); if (code === 'Space' && farFromKiln()) input.kilnQueued = false; }
     },
     isPersonal: () => rig.personal,
     wantsMouse: () => rig.view.id === 'eyes' && document.body.dataset.mode === 'play' && !dialogOpen(),
@@ -522,12 +522,21 @@ function bootLeadlight() {
       const hit = renderer.pickStageClick(ndcX, ndcY, state.level);
       if (hit && hit.type === 'brick') fireEasterEggJump();
       if (hit && hit.type === 'kiln') {
-        if (state.level.kilns.some(k => Math.hypot(state.x - k.x, state.y - k.y) <= k.r)) input.kilnQueued = true;
-        else { hud.say('Walk up to the kiln first'); return null; }      // let a thumb landing there still steer
+        if (farFromKiln()) return null;      // let a thumb landing there still steer
+        input.kilnQueued = true;
       }
       return hit;
     },
   });
+
+  /* True, and said aloud, when she asks for a colour out of a kiln's reach */
+  function farFromKiln() {
+    if (state.won || state.sunsetFailed || state.shatterTime > 0 || replayDriver) return false;
+    const { kilns } = state.level;
+    if (kilns.some(k => Math.hypot(state.x - k.x, state.y - k.y) <= k.r)) return false;
+    hud.say(kilns.length ? 'Walk up to the kiln first' : 'No kiln in this hour: her colour is already right');
+    return true;
+  }
 
   /* Skip the rest of the homecoming once it has been seen */
   function hurryHome() { if (state.won && state.winTime > 1.2) state.winTime = Math.max(state.winTime, 3.35); }
@@ -678,7 +687,7 @@ function bootLeadlight() {
             if (!replayDriver) {
               const share = 1 - state.winStartT, id = state.level.id;
               const rank = Progress.finish(id, share);
-              result = { rank, spare: share * opts.dayDuration, best: Progress.best(id, opts.dayDuration) };
+              result = { rank, spare: share * state.dayDuration, best: Progress.best(id, state.dayDuration) };
             }
             sound.playWin(); buzz(40);
             renderer.spawnBurst3D(state.winOrigin.x - 8.0, 0.5, state.winOrigin.y, state.color, 46, 2.7);
@@ -747,7 +756,7 @@ function bootLeadlight() {
 
     if (opts.debug) {
       debugHud.textContent =
-        `${state.level.id} [3D]  t=${state.t.toFixed(3)} (auto ${opts.dayDuration}s)\n` +
+        `${state.level.id} [3D]  t=${state.t.toFixed(3)} (auto ${state.dayDuration}s)\n` +
         `pos=(${state.x.toFixed(2)}, ${state.y.toFixed(2)})  col=${state.color} light=${state.underLight}\n` +
         `${smoothMs.toFixed(1)} ms (${Math.round(1000 / Math.max(1, smoothMs))} fps)  ${renderer.w}x${renderer.h}`;
     }

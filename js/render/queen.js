@@ -71,7 +71,7 @@ class QueenStatue3D extends CrystalStatue3D {
     this.skirt = [['F', 0], ['FL', 1], ['L', 2], ['BL', 3], ['B', 4], ['BR', 5], ['R', 6], ['FR', 7]]
       .map(([n, i]) => ({ upper: byName[`skirt_${n}1`], lower: byName[`skirt_${n}2`], s: Math.sin(i * Math.PI / 4), c: Math.cos(i * Math.PI / 4) })).filter(k => k.upper && k.lower);
     // Bones moved by hand after the clip has posed them, with the pose the clip gave them
-    this.moved = [...this.skirt.flatMap(k => [k.upper, k.lower]), ...['hips', 'spine', 'upperLeg_L', 'upperLeg_R', 'neck', 'head', 'eye_L', 'eye_R', 'chest', 'upperArm_L', 'upperArm_R', 'lowerArm_L', 'lowerArm_R',
+    this.moved = [...this.skirt.flatMap(k => [k.upper, k.lower]), ...['hips', 'spine', 'upperLeg_L', 'upperLeg_R', 'neck', 'head', 'eye_L', 'eye_R', 'chest', 'upperArm_L', 'upperArm_R', 'lowerArm_L', 'lowerArm_R', 'hand_L', 'hand_R',
       'sleeve_L1', 'sleeve_R1', 'braid_L2', 'braid_R2'].map(n => byName[n]).filter(Boolean)].map(bone => ({ bone, clean: bone.quaternion.clone() }));
     this.hipsAt = byName.hips.position.clone();
     this.turn = new THREE.Quaternion(); this.euler = new THREE.Euler();
@@ -122,9 +122,10 @@ class QueenStatue3D extends CrystalStatue3D {
 
   /* The clips walk her stiffly. Over the leg that carries her the hip rises and moves out, the
    * shoulders answer the other way, and her feet fall on one line. Standing, she rests on one
-   * leg and now and then on the other. a: angle in the stride, the left foot down up to half way. */
-  sway(a, go, free, rest) {
-    const B = this.bones, over = Math.sin(a) * go * free, lead = Math.cos(a) * go * free, lean = rest * (1 - go) * free;
+   * leg and now and then on the other. a: angle in the stride, the left foot down up to half way.
+   * free: how much of this while she walks; calm: while she stands. */
+  sway(a, go, free, rest, calm = free) {
+    const B = this.bones, over = Math.sin(a) * go * free, lead = Math.cos(a) * go * free, lean = rest * (1 - go) * calm;
     const roll = 0.088 * over + 0.050 * lean, turn = -0.085 * lead + 0.035 * lean;
     this.shift(B.hips, 0.022 * over + 0.018 * lean, 0, 0);
     this.twist(B.hips, 0, turn, roll);
@@ -132,10 +133,11 @@ class QueenStatue3D extends CrystalStatue3D {
     this.twist(B.chest, 0.015 * go, -turn * 0.65, -roll * 0.55);
     this.twist(B.neck, 0, 0, roll * 0.10);
     this.twist(B.head, 0, 0, 0.045 * lean + 0.020 * over);
-    const line = 0.062 * go * free;
+    const line = 0.062 * go * Math.min(free, 1.1);
     this.twist(B.upperLeg_L, 0, 0, -roll * 0.9 - line);
     this.twist(B.upperLeg_R, 0, 0, -roll * 0.9 + line);
     this.level = -roll * 0.45;               // the skirt hangs, it does not tilt as far as she does
+    this.swish = -0.055 * lead;              // and its hem follows the hips a moment late
   }
 
   pose({ walk, phase = null, time, jumping = false, still = false, dt, yaw = 0, x = 0, z = 0 }) {
@@ -170,7 +172,7 @@ class QueenStatue3D extends CrystalStatue3D {
     // Skirt, sleeves and braids trail behind her
     for (const k of this.skirt) {
       const swirl = L.twist * 0.32, ahead = L.z < 0 ? 1 - 0.55 * Math.max(k.c, 0) : 1;       // the front lies against her legs
-      const dx = L.x + swirl * k.c, dz = L.z * ahead - swirl * k.s;
+      const dx = L.x + swirl * k.c + this.swish, dz = L.z * ahead - swirl * k.s;
       this.twist(k.upper, -dz * 0.55, 0, dx * 0.55 + this.level);
       this.twist(k.lower, -dz * 0.75, 0, dx * 0.75);
     }

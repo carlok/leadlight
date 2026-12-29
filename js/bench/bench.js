@@ -44,7 +44,7 @@
   /* Called by the main loop in place of the title: where she stands, and the camera */
   function step(state, dt) {
     clock += dt;
-    const [id, , v] = view, hall = id === 'out' ? LEVELS[0] : INTRO_LEVEL;          // white light, to judge her fairly
+    const [id, , v] = view, hall = id === 'out' ? TALE_HALL : INTRO_LEVEL;          // white light, to judge her fairly
     if (renderer.level !== hall) renderer.setLevel(hall);
     state.level = hall;
     state.color = state.checkpoint.mask = colour;

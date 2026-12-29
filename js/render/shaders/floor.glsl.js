@@ -17,6 +17,9 @@ uniform vec3 uCandles[${MAX_CANDLES}];
 uniform int uKilnCount;
 uniform vec4 uKilns[${MAX_KILNS}];
 uniform vec4 uGoal;
+uniform int uThingCount;
+uniform vec4 uThings[${MAX_THINGS}];     // middle, half sides; a round one has its radius and 0
+uniform vec2 uThingTurn[${MAX_THINGS}];  // cos, sin
 uniform float uProbe;     // 1: output raw light bits, for checking against lightAt()
 
 // Half-width of the soft rim. The rim is centred on the true outline, so its
@@ -65,6 +68,19 @@ float candleDisc(vec2 p, float soft) {
     m = max(m, smoothstep(soft, -soft, length(p - uCandles[i].xy) - uCandles[i].z));
   }
   return m;
+}
+
+// The shade under and close round the furniture. It ends nearer to a thing than she can come,
+// so wherever she can stand the light is untouched.
+float underThings(vec2 p) {
+  float near = 1e3;
+  for (int i = 0; i < ${MAX_THINGS}; i++) {
+    if (i >= uThingCount) break;
+    vec2 d = p - uThings[i].xy, h = uThings[i].zw, c = uThingTurn[i];
+    vec2 q = abs(vec2(d.x * c.x - d.y * c.y, d.x * c.y + d.y * c.x)) - h;
+    near = min(near, h.y > 0.0 ? length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) : length(d) - h.x);
+  }
+  return mix(0.12, 1.0, smoothstep(-0.12, 0.18, near));
 }
 
 // Chevrons for red, dots for green, waves for blue; mixed light shows both.
@@ -188,6 +204,7 @@ void main() {
   refl *= 1.0 / (1.0 + peak * 0.9);
   refl = mix(refl, vec3(dot(refl, vec3(0.3, 0.5, 0.2))), 0.35);
   lit += refl * F * mix(0.6, 1.0, B.b) * mix(0.5, 1.0, ao);
+  lit *= underThings(p);
 
   lit += emit;
 

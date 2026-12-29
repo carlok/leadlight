@@ -18,7 +18,13 @@ function solveLevelBFS(level, dayDuration = 28) {
   const sgx = Math.round(level.start.x / GRID), sgy = Math.round(level.start.y / GRID);
   const ox = level.start.x - sgx * GRID, oy = level.start.y - sgy * GRID;
 
+  // Places clear of the furniture, a little more than the game asks, so that the straight steps
+  // between them never brush a corner. The furniture stands still: once is enough.
+  const clear = new Uint8Array(129 * 73);
+  for (let i = 0; i < 129; i++) for (let j = 0; j < 73; j++) clear[i * 73 + j] = roomAt(level, i * HALF + ox, j * HALF + oy) >= BODY + 0.02 ? 1 : 0;
+
   const safeAt = (gx2, gy2, t) => {
+    if (!clear[gx2 * 73 + gy2]) return 0;
     const x = gx2 * HALF + ox, y = gy2 * HALF + oy;
     if (x < EDGE_MARGIN || x > WORLD_W - EDGE_MARGIN || y < EDGE_MARGIN || y > WORLD_H - EDGE_MARGIN) return 0;
     const pts = [[x,y],[x,y-0.08],[x,y+0.08],[x+0.08,y],[x-0.08,y]];

@@ -8,7 +8,7 @@ const SUN_POWER = 6.4;
 /* Who walks the hall. The first is the default; if she cannot be loaded the sculpted
  * girl takes her place. To go back for good, put another first. */
 const LADIES = {
-  queen: shared => new (GuestStatue3D.of(readGlb(LADY_GLB), { kinds: [], eyes: 0, turn: 0, sway: 0.5, hue: 1 }))(shared),
+  queen: shared => new (GuestStatue3D.of(readGlb(LADY_GLB), { kinds: [], eyes: 0, turn: 0, sway: 0.5, stroll: 2.0, hue: 1 }))(shared),
   first: shared => new QueenStatue3D(shared),
   glass: shared => new CrystalStatue3D(shared),
 };
@@ -76,6 +76,7 @@ class CathedralRenderer {
       tReflect: { value: this.black }, uReflectMat: { value: new THREE.Matrix4() },
       uCandleCount: { value: 0 }, uCandles: V3(MAX_CANDLES),
       uKilnCount: { value: 0 }, uKilns: V3(MAX_KILNS, THREE.Vector4),
+      uThingCount: { value: 0 }, uThings: V3(MAX_THINGS, THREE.Vector4), uThingTurn: V3(MAX_THINGS, THREE.Vector2),
       uGoal: { value: new THREE.Vector4() }, uProbe: { value: 0 },
     });
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), this.floorMat);
@@ -144,6 +145,14 @@ class CathedralRenderer {
     f.uKilnCount.value = level.kilns.length;
     level.kilns.forEach((k, i) => f.uKilns.value[i].set(k.x, k.y, k.r, k.mask));
     f.uGoal.value.set(level.goal.x, level.goal.y, level.goal.r, level.goal.mask);
+
+    const things = (level.things || []).slice(0, MAX_THINGS);
+    f.uThingCount.value = things.length;
+    things.forEach((t, i) => {
+      const { half, round } = FURNITURE[t.kind], a = (t.turn || 0) * Math.PI / 180;
+      f.uThings.value[i].set(t.x, t.y, half ? half[0] : round, half ? half[1] : 0);
+      f.uThingTurn.value[i].set(Math.cos(a), Math.sin(a));
+    });
 
     this.levelSet = buildLevelSet(this.levelGroup, level, this.baked, this.materials, u);
     this.frame = 0;
@@ -249,6 +258,8 @@ class CathedralRenderer {
     });
     if (this.rig.shot && this.rig.shot.lamp) put(...this.rig.shot.lamp);             // a candle held just out of the picture
     for (const x of [-2.35, 2.35]) put(x, 2.75, NAVE.end - 1.0, 0, 3.4, 1.8, 0.72);     // either side of the great door
+    const fire = 0.90 + 0.07 * Math.sin(time * 6.7) * Math.sin(time * 2.6) + 0.03 * Math.sin(time * 17.3);
+    put(HEARTH.x, HEARTH.y + 0.62, HEARTH.z, 0, 5.2 * fire, 2.35 * fire, 0.72 * fire);
     this.levelSet.kilns.forEach((q, i) => {
       const p = 0.75 + 0.18 * Math.sin(time * 2.4 + i * 1.7);
       q.core.rotation.y = time * 0.5 + i;

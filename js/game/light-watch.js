@@ -4,7 +4,8 @@
  *
  * Unlike the solver, which finds a safe route, this search is deliberately
  * generous: full speed in every direction, light sampled only at grid nodes, and
- * more time in the dark than the glass really survives. So "no" is certain, and
+ * more time in the dark than the glass really survives. Furniture blocks only the
+ * nodes that no real step could be rounded to. So "no" is certain, and
  * the game may tell the player. It runs in small slices, a little every frame. */
 class LightWatch {
   constructor(level, dayDuration) {
@@ -21,6 +22,8 @@ class LightWatch {
     this.kilnCells = level.kilns.map(k => this.cellsNear(k.x, k.y, k.r + 0.18));
     this.goalCells = this.cellsNear(level.goal.x, level.goal.y, level.goal.r + 0.18);
     this.goalColour = this.masks.indexOf(level.goal.mask);
+    // A node stands for places up to 0.18 away, and she keeps BODY away from things
+    this.solid = Uint8Array.from({ length: this.CELLS }, (_, cell) => (roomAt(level, Math.floor(cell / this.GY) * this.GRID, (cell % this.GY) * this.GRID) < BODY - 0.19 ? 1 : 0));
     this.busy = false;
     this.lost = false;
   }
@@ -79,7 +82,7 @@ class LightWatch {
       for (let x = Math.max(0, gx - 1); x <= Math.min(GX - 1, gx + 1); x++) {
         for (let y = Math.max(0, gy - 1); y <= Math.min(GY - 1, gy + 1); y++) {
           const to = x * GY + y;
-          if (next[c * CELLS + to] === 0) continue;
+          if (this.solid[to] || next[c * CELLS + to] === 0) continue;
           const cost = x !== gx && y !== gy ? 14 : 10;
           const d = supports(this.lightOf(this.step, to), this.masks[c]) ? 0 : dark + cost;
           if (d <= this.DARK) this.put(next, list, c * CELLS + to, d);

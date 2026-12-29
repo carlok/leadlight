@@ -33,7 +33,7 @@ Open `play.html` in a browser. There is nothing to install or build, and it also
 
 The game starts from behind her, and C changes the view. On a phone the left thumb walks and the right thumb looks. A small window on the screen shows the way home.
 
-There are seven hours to play, from Lauds to Vigils, and an extra one at night.
+There are seven hours to play, from Lauds to Vigils, and an extra one at night. Each has its own furniture to walk round. It never blocks the light, and the sun is a little slower in the harder hours.
 
 ## Inside
 
